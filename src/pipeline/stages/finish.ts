@@ -1,76 +1,78 @@
 import { db, type Category, type Track } from '../../db/schema';
 import { checkAbort } from '../../lib/net';
 import { trackId } from '../../lib/normalize';
-import { resolveYear, yearOf } from '../../lib/year';
-import { getTrack } from '../../sources/deezer';
-import { firstReleaseYears } from '../../sources/musicbrainz';
-import { pool } from '../util';
+import { yearOf } from '../../lib/year';
+import { resolveTracksMetadata } from '../../services/resolve';
 import type { Accepted, Ctx } from '../types';
 
-/** Step 7: original release years, then save tracks and the category. */
+/** Step 7: original release years & work detection, then save tracks and the category. */
 export async function save(ctx: Ctx, final: Accepted[], o: { name: string; categoryId?: string; builtIn?: boolean; suggested: number }): Promise<Category> {
-  const { tracer, intent } = ctx;
-  tracer.setPhase('years', 'Strong sources (work year, Wikidata, charts) → local MusicBrainz database → live MusicBrainz fallback → store dates (uncertain)');
+  const { tracer, intent, settings } = ctx;
+  tracer.setPhase('years', 'Original recording year (MusicBrainz / Wikidata) → game/movie/TV work year fallback → store dates (uncertain)');
   ctx.progress({ phase: 'years', done: 0, total: final.length });
-  // Soundtracks: the work's year is the answer.
-  const needMb = intent.mode === 'works' || intent.mode === 'single_work' ? [] : final.filter((v) => !v.c.strongYear);
+
+  const existing = new Map((await db.tracks.bulkGet(final.map((v) => trackId(v.c.artist, v.c.title)))).filter(Boolean).map((t) => [t!.id, t!]));
   let busyLogged = false;
-  const ys = await firstReleaseYears(
-    needMb.map((v) => ({ artist: v.c.artist, title: v.c.title, work: v.c.work, album: v.dz?.album?.title })),
-    (done) => ctx.progress({ phase: 'years', done, total: needMb.length }),
-    ctx.signal,
-    (remaining) => {
-      if (busyLogged) return;
-      busyLogged = true;
-      ctx.log(`MusicBrainz is busy; using chart/store dates for ${remaining} songs (marked “year uncertain”).`);
+  const lang = settings.wikiLang || settings.lang || intent.lang || 'en';
+  const resolved = await resolveTracksMetadata(
+    final.map((v) => {
+      const id = trackId(v.c.artist, v.c.title);
+      const prev = existing.get(id);
+      return {
+        artist: v.c.artist,
+        title: v.c.title,
+        album: v.dz?.album?.title ?? prev?.album,
+        work: v.c.work ?? prev?.work,
+        workYear: v.c.strongSource === 'work' ? v.c.strongYear : null,
+        wikidataYear: v.c.strongSource === 'wikidata' ? v.c.strongYear : null,
+        chartYear: v.c.chartYear ?? null,
+        itunesYear: v.itYear ?? null,
+        deezerYear: v.dz ? yearOf(v.dz.release_date ?? v.dz.album?.release_date) : null,
+        deezerId: v.dz?.id,
+        context: [o.name, ctx.prompt],
+        manualYear: prev?.yearSource === 'manual' ? prev.year : null,
+      };
+    }),
+    {
+      lang,
+      detectWorks: intent.mode === 'songs',
+      signal: ctx.signal,
+      onProgress: (done, total) => ctx.progress({ phase: 'years', done, total }),
+      onBusy: (remaining) => {
+        if (busyLogged) return;
+        busyLogged = true;
+        ctx.log(`MusicBrainz is busy; using work/chart/store dates for ${remaining} songs.`);
+      },
     },
   );
   checkAbort(ctx.signal);
-  const mbYears = new Map(needMb.map((v, j) => [v, ys[j]]));
-  const dzYears = new Map<number, number | null>();
-  await pool(
-    final.filter((v) => v.dz && !v.c.strongYear && !mbYears.get(v) && !v.dz.album?.release_date),
-    4,
-    async (v) => {
-      const full = await getTrack(v.dz!.id);
-      dzYears.set(v.dz!.id, yearOf(full?.release_date ?? full?.album?.release_date));
-    },
-  );
 
   tracer.setPhase('save');
   ctx.progress({ phase: 'save' });
-  const existing = new Map((await db.tracks.bulkGet(final.map((v) => trackId(v.c.artist, v.c.title)))).filter(Boolean).map((t) => [t!.id, t!]));
-  const tracks: Track[] = final.map((v) => {
+  const tracks: Track[] = final.map((v, i) => {
+    const r = resolved[i];
     const id = trackId(v.c.artist, v.c.title);
     const prev = existing.get(id);
-    const yc = {
-      wikidata: v.c.strongSource === 'wikidata' ? v.c.strongYear : null,
-      work: v.c.strongSource === 'work' ? v.c.strongYear : null,
-      musicbrainz: mbYears.get(v) ?? null,
-      chart: v.c.chartYear ?? null,
-      itunes: v.itYear ?? null,
-      deezer: v.dz ? (yearOf(v.dz.album?.release_date) ?? dzYears.get(v.dz.id) ?? null) : null,
-    };
-    const y = resolveYear(yc);
-    tracer.decision(`year: ${v.c.artist} – ${v.c.title}`, { input: yc, output: { year: y.year, source: y.source, uncertain: y.uncertain } });
+    tracer.decision(`year: ${v.c.artist} – ${v.c.title}`, {
+      input: r.candidates,
+      output: { year: r.year, source: r.yearSource, uncertain: r.yearUncertain, work: r.work },
+    });
     const t: Track = {
       id,
       artist: v.c.artist,
       title: v.c.title,
-      year: y.year,
-      yearSource: y.source,
-      yearUncertain: y.uncertain,
-      work: v.c.work,
+      year: r.year,
+      yearSource: r.yearSource,
+      yearUncertain: r.yearUncertain,
+      work: r.work,
+      album: r.album ?? v.dz?.album?.title,
       deezerId: v.dz?.preview ? v.dz.id : undefined,
       previewUrl: v.dz?.preview || v.itPreview,
       previewSource: v.dz?.preview ? 'deezer' : v.itPreview ? 'itunes' : undefined,
-      youtubeId: v.ytId,
+      youtubeId: prev?.youtubeId ?? v.ytId,
       coverUrl: v.dz?.album?.cover_medium ?? v.cover,
       rank: v.dz?.rank,
     };
-    // Keep the user's manual edits.
-    if (prev?.yearSource === 'manual') Object.assign(t, { year: prev.year, yearSource: 'manual', yearUncertain: false });
-    if (prev?.youtubeId) t.youtubeId = prev.youtubeId;
     return t;
   });
   await db.tracks.bulkPut(tracks);

@@ -13,13 +13,13 @@
  *    5–6 pick + accept  playable audio (Deezer → iTunes → YouTube) until target
  *    7 years + save     verified original release years + Dexie persistence
  */
-import { db, getSettings, type BuildLog, type Category, type Track } from '../db/schema';
+import { DEFAULT_SETTINGS, db, getSettings, type BuildLog, type Category, type Track } from '../db/schema';
 import { Cancelled, checkAbort } from '../lib/net';
-import { cleanTrackTitle, extractWorkFromTrack, normArtist, trackId, trackKey } from '../lib/normalize';
-import { resolveYear, yearOf } from '../lib/year';
-import { getTrack, playlistTracks, type DzTrack } from '../sources/deezer';
-import { firstReleaseYears } from '../sources/musicbrainz';
+import { cleanTrackTitle, normArtist, trackId, trackKey } from '../lib/normalize';
+import { yearOf } from '../lib/year';
+import { playlistTracks, type DzTrack } from '../sources/deezer';
 import type { SearchPlan } from '../services/plan';
+import { resolveTracksMetadata } from '../services/resolve';
 import { Tracer, setActiveTracer } from '../services/trace';
 import { acceptFrom } from './stages/accept';
 import { discover } from './stages/discover';
@@ -373,43 +373,17 @@ export async function importDeezerPlaylists(
         (opts.onePerArtist ? ' · max 1 per artist' : ''),
     );
 
-    tracer.setPhase('2 years', 'Original release years: local MusicBrainz database (songs + soundtracks) → live MusicBrainz fallback → Deezer fallback');
+    tracer.setPhase('2 years', 'Original release years & game/movie/TV work detection (local MusicBrainz → live fallback → Wikidata work fallback → Deezer)');
     progress({ phase: 'years', done: 0, total: merged.length });
+    const settings = await getSettings().catch(() => DEFAULT_SETTINGS);
+    const lang = settings.wikiLang || settings.lang || 'en';
+
     const prepared = merged.map((m) => {
       const t = m.track;
       const rawTitle = t.title_short ?? t.title;
-      const work = extractWorkFromTrack(t.title, t.album?.title);
       const title = cleanTrackTitle(rawTitle);
-      return { m, work, title };
+      return { m, title };
     });
-    let busyLogged = false;
-    const mbYears = await firstReleaseYears(
-      prepared.map(({ m, work, title }) => ({
-        artist: m.track.artist.name,
-        title,
-        work,
-        album: m.track.album?.title,
-      })),
-      (done) => progress({ phase: 'years', done, total: merged.length }),
-      opts.signal,
-      (remaining) => {
-        if (busyLogged) return;
-        busyLogged = true;
-        log(`MusicBrainz is busy; using Deezer release dates for ${remaining} songs (marked “year uncertain”).`);
-      },
-    );
-    checkAbort(opts.signal);
-
-    // For tracks where both MusicBrainz and playlist album.release_date were missing, fetch full Deezer track info.
-    const dzYears = new Map<number, number | null>();
-    const needDz = merged.filter((m, i) => !mbYears[i] && !m.track.album?.release_date);
-    if (needDz.length) {
-      await pool(needDz, 4, async (m) => {
-        checkAbort(opts.signal);
-        const full = await getTrack(m.track.id);
-        dzYears.set(m.track.id, yearOf(full?.release_date ?? full?.album?.release_date));
-      });
-    }
 
     const existing = new Map(
       (await db.tracks.bulkGet(prepared.map(({ m, title }) => trackId(m.track.artist.name, title))))
@@ -417,37 +391,68 @@ export async function importDeezerPlaylists(
         .map((t) => [t!.id, t!]),
     );
 
+    let busyLogged = false;
+    const resolvedMeta = await resolveTracksMetadata(
+      prepared.map(({ m, title }) => {
+        const t = m.track;
+        const prev = existing.get(trackId(t.artist.name, title));
+        return {
+          artist: t.artist.name,
+          title: t.title,
+          album: t.album?.title,
+          work: prev?.work,
+          deezerYear: yearOf(t.release_date ?? t.album?.release_date),
+          deezerId: t.id,
+          context: [name, ...m.playlists],
+          manualYear: prev?.yearSource === 'manual' ? prev.year : null,
+        };
+      }),
+      {
+        lang,
+        detectWorks: true,
+        signal: opts.signal,
+        onProgress: (done, total) => progress({ phase: 'years', done, total }),
+        onBusy: (remaining) => {
+          if (busyLogged) return;
+          busyLogged = true;
+          log(`MusicBrainz is busy; using work/Deezer release dates for ${remaining} songs.`);
+        },
+      },
+    );
+    checkAbort(opts.signal);
+
     let yf = opts.yearFrom;
     let yt = opts.yearTo;
     if (yf && yt && yf > yt) [yf, yt] = [yt, yf];
 
     const resolved: Track[] = [];
     let droppedByYear = 0;
-    prepared.forEach(({ m, work, title }, i) => {
+    let worksFound = 0;
+    prepared.forEach(({ m, title }, i) => {
       const t = m.track;
+      const r = resolvedMeta[i];
       const id = trackId(t.artist.name, title);
       const prev = existing.get(id);
-      const yc = {
-        musicbrainz: mbYears[i] ?? null,
-        deezer: yearOf(t.release_date ?? t.album?.release_date) ?? dzYears.get(t.id) ?? null,
-      };
-      const y = resolveYear(yc);
-      const finalYear = prev?.yearSource === 'manual' ? prev.year : y.year;
       if (hasYearFilter) {
-        if (!finalYear || (yf && finalYear < yf) || (yt && finalYear > yt)) {
+        if (!r.year || (yf && r.year < yf) || (yt && r.year > yt)) {
           droppedByYear++;
           return;
         }
       }
-      tracer.decision(`year: ${t.artist.name} – ${title}`, { input: yc, output: { year: finalYear, source: prev?.yearSource === 'manual' ? 'manual' : y.source, uncertain: y.uncertain, work } });
+      if (r.work) worksFound++;
+      tracer.decision(`year: ${t.artist.name} – ${title}`, {
+        input: r.candidates,
+        output: { year: r.year, source: r.yearSource, uncertain: r.yearUncertain, work: r.work },
+      });
       const track: Track = {
         id,
         artist: t.artist.name,
         title,
-        year: finalYear,
-        yearSource: prev?.yearSource === 'manual' ? 'manual' : y.source,
-        yearUncertain: prev?.yearSource === 'manual' ? false : y.uncertain,
-        work: prev?.work ?? work,
+        year: r.year,
+        yearSource: r.yearSource,
+        yearUncertain: r.yearUncertain,
+        work: r.work,
+        album: r.album ?? t.album?.title,
         deezerId: t.id,
         previewUrl: t.preview,
         previewSource: 'deezer',
@@ -458,6 +463,7 @@ export async function importDeezerPlaylists(
       resolved.push(track);
     });
 
+    if (worksFound) log(`Detected game/movie/TV work titles for ${worksFound} track(s)`);
     if (droppedByYear) log(`Year filter (${yf ?? '…'}–${yt ?? '…'}): kept ${resolved.length}, dropped ${droppedByYear}`);
     const finalTracks = resolved.slice(0, target);
     if (!finalTracks.length) throw new Error(`No songs matched the year range ${yf ?? '…'}–${yt ?? '…'}. Try widening the years.`);

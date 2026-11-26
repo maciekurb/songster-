@@ -13,6 +13,8 @@ export interface Track {
   yearUncertain?: boolean;
   /** Work the song comes from (film / game / series), shown on the card. */
   work?: string;
+  /** Source album title (used to match soundtracks & re-verify tracks later). */
+  album?: string;
   deezerId?: number;
   previewUrl?: string;
   previewSource?: PreviewSource;

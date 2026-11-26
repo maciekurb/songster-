@@ -36,10 +36,17 @@ const FILES: Record<string, unknown> = {
   'y/2d3.json': { 'michael jackson': { 'billie jean': 1982, 'beat it': 1982 } },
   'y/0dc.json': { 'daft punk': { 'get lucky': 2013 } },
   'y/35a.json': { 'кино': { 'группа крови': 1988 } },
+  'y/75e.json': { 'john williams': { 'main title': 1975 } },
   's/go.json': [
     ['Gothic II', 'Kai Rosenkranz', 2002, ['The Harbor']],
     ['Gothic', 'Kai Rosenkranz', 2001, ['Main Theme', 'The Old Camp']],
     ['Gothic Remake OST', 'Kai Rosenkranz', 2026, ['Daylight over the Ring']],
+  ],
+  's/st.json': [
+    ['Star Wars (Original Motion Picture Soundtrack)', 'John Williams', 1977, ['Main Title', 'Imperial Attack']],
+  ],
+  's/mi.json': [
+    ['Minecraft - Volume Alpha', 'C418', 2011, ['Sweden', 'Subwoofer Lullaby']],
   ],
   's/cy.json': [
     ['Cyberpunk 2077: Original Score', 'Marcin Przybyłowicz, P.T. Adamczyk & Paul Leonard-Morgan', 2020, ['V', 'The Rebel Path']],
@@ -161,5 +168,34 @@ describe('local MusicBrainz database (v2 grouped hash shards)', () => {
     const apiCalls = fetchedUrls.filter((u) => u.includes('musicbrainz.org'));
     expect(apiCalls).toHaveLength(1);
     expect(apiCalls[0]).toContain('Indie%20Single');
+  });
+
+  it('prevents generic score title collisions across works and detects works from non-OST album titles', async () => {
+    const { localSoundtrackMatch, yShardOf } = await import('../src/sources/mbLocal');
+    const { firstReleaseYears } = await import('../src/sources/musicbrainz');
+    // Put John Williams' y/ shard under its real FNV-1a bucket so the collision test exercises y/.
+    FILES[`y/${yShardOf('John Williams', 2048)}.json`] = { 'john williams': { 'main title': 1975 } };
+
+    // "Main Title" on Star Wars must resolve to 1977 from s/, NOT 1975 (Jaws) from y/!
+    const [starWarsYear] = await firstReleaseYears([
+      { artist: 'John Williams', title: 'Main Title', album: 'Star Wars' },
+    ]);
+    expect(starWarsYear).toBe(1977);
+    expect(fetchedUrls.some((u) => u.includes('musicbrainz.org'))).toBe(false);
+
+    // Album without "Soundtrack"/"OST" in its name ("Minecraft - Volume Alpha") still detects work "Minecraft".
+    const mc = await localSoundtrackMatch('C418', 'Sweden', { album: 'Minecraft - Volume Alpha' });
+    expect(mc).toMatchObject({ work: 'Minecraft', year: 2011, matchedBy: 'album+track' });
+
+    // Reverse composer lookup finds unambiguous work even from a generic compilation album.
+    const rev = await localSoundtrackMatch('Kai Rosenkranz', 'The Old Camp', { album: 'Best RPG Music' });
+    expect(rev).toMatchObject({ work: 'Gothic', year: 2001, matchedBy: 'composer-tracklist' });
+
+    // Reverse composer lookup refuses generic score titles without album/work context.
+    expect(await localSoundtrackMatch('Kai Rosenkranz', 'Main Theme', { album: 'Best RPG Music' })).toBeNull();
+
+    // Various Artists compilation is flagged so callers don't stamp `work` on licensed pop tracks.
+    const va = await localSoundtrackMatch('Some Pop Band', 'Night City', { album: 'Cyberpunk 2077: Radio, Vol. 1' });
+    expect(va).toMatchObject({ variousArtists: true, year: null });
   });
 });

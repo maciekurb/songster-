@@ -66,6 +66,8 @@ vi.mock('../src/search/wikidata', () => ({
     { qid: 'S2', title: 'Tamagotchi', performers: ['Taco Hemingway'], year: 2018, popularity: 5 },
     { qid: 'S3', title: 'Jestem Bogiem', performers: ['Paktofonika'], year: 2000, popularity: 9 },
   ],
+  lookupWorkReleaseYear: async () => null,
+  findSongWork: async () => null,
 }));
 vi.mock('../src/search/wikipedia', () => ({
   searchWiki: async (q: string, lang: string) => {
@@ -107,7 +109,7 @@ vi.mock('../src/sources/deezer', () => ({
 vi.mock('../src/sources/itunes', () => ({ findItunes: async () => null }));
 vi.mock('../src/sources/youtube', () => ({ searchYouTube: async () => null }));
 vi.mock('../src/sources/musicbrainz', () => ({ soundtrackTracklist: async () => null, firstReleaseYears: async (items: unknown[]) => items.map(() => null) }));
-vi.mock('../src/sources/mbLocal', () => ({ localYear: async () => undefined }));
+vi.mock('../src/sources/mbLocal', () => ({ localYear: async () => undefined, localSoundtrackMatch: async () => undefined, isKnownComposer: async () => false }));
 vi.mock('../src/sources/listenbrainz', () => ({ artistPopularity: async () => new Map() }));
 vi.mock('../src/sources/imdbLocal', () => ({ imdbVotes: async () => undefined }));
 vi.mock('../src/sources/steamLocal', () => ({ steamStats: async () => undefined }));

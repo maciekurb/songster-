@@ -65,6 +65,16 @@ vi.mock('../src/sources/musicbrainz', () => ({
     items.map((it) => MB_YEARS[`${it.artist.toLowerCase()}|${it.title.toLowerCase()}`] ?? null),
 }));
 
+vi.mock('../src/sources/mbLocal', () => ({
+  localSoundtrackMatch: async () => undefined,
+  isKnownComposer: async () => false,
+}));
+
+vi.mock('../src/search/wikidata', () => ({
+  findSongWork: async () => null,
+  lookupWorkReleaseYear: async () => null,
+}));
+
 const { importDeezerPlaylists, mergePlaylistTracks } = await import('../src/pipeline');
 
 beforeEach(() => {
@@ -121,6 +131,8 @@ describe('human-curated playlist merge', () => {
   it('extracts work titles cleanly and ignores generic compilations', () => {
     expect(extractWorkFromTrack('Geralt of Rivia', 'The Witcher 3: Wild Hunt (Original Game Soundtrack)')).toBe('The Witcher 3: Wild Hunt');
     expect(extractWorkFromTrack('Let It Go (From "Frozen"/Soundtrack Version)', 'Frozen')).toBe('Frozen');
+    expect(extractWorkFromTrack('My Heart Will Go On (From the Motion Picture "Titanic")', "Let's Talk About Love")).toBe('Titanic');
+    expect(extractWorkFromTrack('Main Title (Theme from Star Wars)', 'Greatest Movie Themes')).toBe('Star Wars');
     expect(extractWorkFromTrack('Main Theme', 'Best Video Game Soundtracks')).toBeUndefined();
     expect(extractWorkFromTrack('Billie Jean', 'Thriller')).toBeUndefined();
   });

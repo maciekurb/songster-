@@ -96,29 +96,71 @@ const SOUNDTRACK_ALBUM_RE =
   /(?:original\s+(?:motion\s+picture|video\s+game|game|television|tv|anime|series|netflix|hbo|disney|film|movie)?\s*(?:sound\s*track|score|ost)|(?:motion\s+picture|video\s+game|game|film|movie|anime|tv|television)\s+(?:sound\s*track|score|ost)|\bost\b|\bsound\s*track\b|\bmusic\s+from\s+(?:the\s+)?(?:motion\s+picture|video\s+game|game|film|movie|series|netflix|hbo))/i;
 
 const GENERIC_COMPILATION_RE =
-  /^(?:best|top|greatest|ultimate|epic|classic|famous|popular|essential|all[- ]time|100|50|the)?\s*(?:video\s+games?|games?|gaming|movies?|films?|cinema|tv|television|series|anime|sound\s*tracks?|ost|scores?|themes?|hits?|music|songs?|mix|collection|anthology|symphony|orchestra|piano|lofi|lo-fi|covers?|tributes?)(?:\s+(?:sound\s*tracks?|ost|scores?|themes?|hits?|music|songs?|vol\.?\s*\d+|\d{4}s?))*$/i;
+  /^(?:best|top|greatest|ultimate|epic|classic|famous|popular|essential|all[- ]time|100|50|the|a)?\s*(?:video\s+games?|games?|gaming|movies?|films?|cinema|tv|television|series|anime|sound\s*tracks?|ost|scores?|themes?|hits?|music|songs?|mix|collection|anthology|symphony|orchestra|piano|lofi|lo-fi|covers?|tributes?|vault|album|single|radio)(?:\s+(?:sound\s*tracks?|ost|scores?|themes?|hits?|music|songs?|vol\.?\s*\d+|\d{4}s?))*$/i;
+
+const QUOTED_FROM_WORK_PREFIX =
+  '(?:from|music\\s+from|theme\\s+from)\\s+(?:the\\s+)?(?:(?:original\\s+)?(?:motion\\s+picture|film|movie|video\\s+game|game|television|tv|anime|netflix|hbo|disney\\+?|amazon|apple\\s+tv\\+?)\\s+)?(?:(?:sound\\s*track|score|series|film|movie|video\\s+game|game|anime)\\s+)?';
+
+const QUOTED_PARENS_WORK_RE = new RegExp(`[([]\\s*${QUOTED_FROM_WORK_PREFIX}["“'‘]([^"”'’]{2,80})["”'’]`, 'i');
+const QUOTED_DASH_WORK_RE = new RegExp(`\\s[-–—]\\s*${QUOTED_FROM_WORK_PREFIX}["“'‘]([^"”'’]{2,80})["”'’]`, 'i');
+const UNQUOTED_FROM_OST_RE =
+  /[([]\s*(?:from|music\s+from)\s+(?:the\s+)?([^)\]"]{2,70}?)\s+(?:original\s+)?(?:motion\s+picture|video\s+game|game|film|movie|television|tv|anime|series)?\s*(?:sound\s*track|score|ost)\s*[)\]]/i;
+const THEME_FROM_RE =
+  /(?:[([]|\s[-–—]\s)\s*(?:main\s+)?theme\s+from\s+(?:the\s+)?([^)\]"]{2,70}?)(?:\s*[)\]]|$)/i;
+
+/** Polish a soundtrack album or work string into a clean game/movie/TV title for display. */
+export function cleanWorkTitle(raw: string): string {
+  const base = workFromAlbum(raw) || raw.trim();
+  const stripped = base
+    .replace(/\s*[-–—:]\s*(?:volume|vol\.?)\s+(?:alpha|beta|gamma|\d+|[ivx]+)\b.*$/i, '')
+    .replace(/\s*[-–—:]\s*(?:complete|expanded|deluxe|special|collector'?s?|limited|anniversary|definitive|ultimate|official)\s+edition\b.*$/i, '')
+    .replace(/\s*[-–—:]\s*(?:music\s+from|selections?\s+from|highlights\s+from)\b.*$/i, '')
+    .replace(/\s*[:\-–—]\s*$/, '')
+    .trim();
+  return stripped.length >= 2 ? stripped : base.trim();
+}
+
+/** Explicit work reference inside a track title, e.g. `(From "Frozen")`, `(From the Motion Picture "Titanic")`, `(Theme from Star Wars)`. */
+export function extractExplicitWorkFromTitle(trackTitle: string): string | undefined {
+  const m =
+    QUOTED_PARENS_WORK_RE.exec(trackTitle) ??
+    QUOTED_DASH_WORK_RE.exec(trackTitle) ??
+    UNQUOTED_FROM_OST_RE.exec(trackTitle) ??
+    THEME_FROM_RE.exec(trackTitle);
+  if (!m) return undefined;
+  const w = cleanWorkTitle(m[1]);
+  if (w.length >= 2 && !GENERIC_COMPILATION_RE.test(w)) return w;
+  return undefined;
+}
+
+/** Work title extracted from a soundtrack/OST album name (ignores generic compilations). */
+export function extractWorkFromAlbum(albumTitle?: string): string | undefined {
+  if (!albumTitle || !SOUNDTRACK_ALBUM_RE.test(albumTitle)) return undefined;
+  const w = cleanWorkTitle(albumTitle);
+  if (w.length >= 2 && !GENERIC_COMPILATION_RE.test(w)) return w;
+  return undefined;
+}
 
 /**
  * Detect a game / movie / TV series / anime title from a track's title or soundtrack album name.
  * Returns undefined for normal pop albums or generic compilations ("Best Video Game Themes").
  */
 export function extractWorkFromTrack(trackTitle: string, albumTitle?: string): string | undefined {
-  // 1. Explicit `From "Work Name"` inside track title.
-  const quoted =
-    /[([]\s*from\s+(?:the\s+)?["“'‘]([^"”'’]{2,80})["”'’]/i.exec(trackTitle) ??
-    /\s[-–—]\s*from\s+(?:the\s+)?["“'‘]([^"”'’]{2,80})["”'’]/i.exec(trackTitle);
-  if (quoted) {
-    const w = workFromAlbum(quoted[1]) || quoted[1].trim();
-    if (w.length >= 2 && !GENERIC_COMPILATION_RE.test(w)) return w;
-  }
-
-  // 2. Soundtrack / OST / Original Score album title.
-  if (albumTitle && SOUNDTRACK_ALBUM_RE.test(albumTitle)) {
-    const w = workFromAlbum(albumTitle);
-    if (w.length >= 2 && !GENERIC_COMPILATION_RE.test(w)) return w;
-  }
-  return undefined;
+  return extractExplicitWorkFromTitle(trackTitle) ?? extractWorkFromAlbum(albumTitle);
 }
+
+/** Generic soundtrack track titles that frequently repeat across different works by the same composer. */
+const GENERIC_SCORE_TITLE_RE =
+  /^(?:main\s+(?:theme|title|titles|menu)|title(?:\s+(?:theme|screen|music|track))?|theme(?:\s+song)?|opening(?:\s+(?:theme|title|titles|credits))?|ending(?:\s+(?:theme|title|titles|credits))?|end\s+(?:credits|title|titles)|credits(?:\s+roll)?|staff\s+roll|prologue|epilogue|overture|prelude|interlude|finale|intro|outro|menu(?:\s+theme)?|victory(?:\s+theme)?|battle(?:\s+theme)?|boss(?:\s+(?:battle|theme|fight))?|combat(?:\s+theme)?|game\s+over|continue|suite|motyw\s+glowny|czolowka)$/i;
+
+export function isGenericScoreTitle(title: string): boolean {
+  const nt = normTitle(cleanTrackTitle(title));
+  return !!nt && GENERIC_SCORE_TITLE_RE.test(nt);
+}
+
+/** Hints that a playlist, deck, album, or track is in game/movie/TV/anime soundtrack context. */
+export const SOUNDTRACK_CONTEXT_RE =
+  /\b(?:sound\s*tracks?|ost|scores?|video\s*games?|gaming|games?|movies?|films?|cinema|tv|television|series|anime|openings?|endings?|themes?|gry|gier|filmow\w*|serial\w*|ścieżk\w*|sciezk\w*|motyw\w*)\b/i;
 
 /**
  * Diacritic-insensitive fuzzy match score (0..1) of a multi-word query against arbitrary text.
@@ -203,9 +245,9 @@ export const VARIOUS_ARTISTS_RE = /^(various( artists)?|różni wykonawcy|versch
 /** Card title without the album reference: 'God of War (From "God of War" Soundtrack)' → 'God of War'. */
 export function cleanTrackTitle(title: string): string {
   const t = title
-    .replace(/\s*[([]\s*from\s+(the\s+)?["“'‘].*?["”'’].*?[)\]]/gi, '')
-    .replace(/\s*[([]\s*from\s+the\s+.*?(soundtrack|score|motion picture|video game|series).*?[)\]]/gi, '')
-    .replace(/\s+[-–]\s+from\s+["“].*$/i, '')
+    .replace(/\s*[([]\s*(?:from|music\s+from|theme\s+from)\s+(?:the\s+)?(?:(?:original\s+)?(?:motion\s+picture|film|movie|video\s+game|game|television|tv|anime|netflix|hbo|disney\+?)\s+)?(?:(?:sound\s*track|score|series|film|movie|video\s+game|game|anime)\s+)?["“'‘].*?["”'’].*?[)\]]/gi, '')
+    .replace(/\s*[([]\s*(?:from|music\s+from)\s+the\s+.*?(?:soundtrack|score|motion picture|video game|series).*?[)\]]/gi, '')
+    .replace(/\s+[-–—]\s+(?:from|music\s+from)\s+(?:the\s+)?(?:(?:original\s+)?(?:motion\s+picture|film|movie|video\s+game|game|television|tv|anime)\s+)?["“'‘].*$/i, '')
     .trim();
   return t || title;
 }

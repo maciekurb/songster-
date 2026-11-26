@@ -7,22 +7,27 @@ import {
   Download,
   ExternalLink,
   FileSearch,
+  Loader2,
   MoreVertical,
   Play,
   Printer,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
   Video,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { useFeedback } from '../components/Feedback';
 import { DecadeBar, Equalizer, Page } from '../components/ui';
 import { BUILTIN_CATEGORIES } from '../data/builtinCategories';
 import { db, getSettings, type Track } from '../db/schema';
 import { useI18n } from '../lib/i18n';
+import { Cancelled } from '../lib/net';
 import { decadeColor } from '../lib/year';
 import { audio } from '../services/audio';
+import { reverifyCategory } from '../services/resolve';
 import { exportCategoryJson } from '../services/share';
 import { parseYouTubeId, youtubeSearchUrl } from '../sources/youtube';
 import { useGame } from '../store/game';
@@ -45,6 +50,8 @@ export default function CategoryDetail() {
   const [sort, setSort] = useState<'list' | 'year'>('list');
   const [onlyUncertain, setOnlyUncertain] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reverifying, setReverifying] = useState<{ done: number; total: number } | null>(null);
+  const reverifyAbort = useRef<AbortController | null>(null);
 
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<'audio' | 'youtube' | 'none'>('none');
@@ -66,6 +73,7 @@ export default function CategoryDetail() {
       unsub();
       audio.stop();
       audio.attachYouTubeHost(null);
+      reverifyAbort.current?.abort();
     };
   }, [cat?.id]);
 
@@ -113,6 +121,32 @@ export default function CategoryDetail() {
     await db.categories.update(cat.id, { trackIds: cat.trackIds.filter((x) => x !== tid) });
     setEditing(null);
     toast.info(t('detail.removedToast'));
+  };
+
+  const runReverify = async () => {
+    setMenuOpen(false);
+    if (reverifying || !tracks?.length) return;
+    const ctrl = new AbortController();
+    reverifyAbort.current = ctrl;
+    setReverifying({ done: 0, total: tracks.length });
+    try {
+      const summary = await reverifyCategory(cat, {
+        signal: ctrl.signal,
+        onProgress: (done, total) => setReverifying({ done, total }),
+      });
+      if (summary.yearsUpdated > 0 || summary.worksDetected > 0) {
+        toast.success(t('detail.reverifyDone', { years: summary.yearsUpdated, works: summary.worksDetected }));
+      } else {
+        toast.info(t('detail.reverifyNoChange'));
+      }
+    } catch (e) {
+      if (!(e instanceof Cancelled)) {
+        toast.error(t('detail.reverifyFailed', { err: e instanceof Error ? e.message : String(e) }));
+      }
+    } finally {
+      setReverifying(null);
+      if (reverifyAbort.current === ctrl) reverifyAbort.current = null;
+    }
   };
 
   const exportJson = async () => {
@@ -197,6 +231,15 @@ export default function CategoryDetail() {
                   </Link>
                 )
               )}
+              <button
+                type="button"
+                onClick={runReverify}
+                disabled={!!reverifying || !tracks?.length}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-zinc-200 hover:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
+              >
+                <Sparkles className="h-4 w-4 text-neon-pink" />
+                {t('detail.reverify')}
+              </button>
               <Link
                 to={`/logs?category=${cat.id}`}
                 onClick={() => setMenuOpen(false)}
@@ -260,6 +303,25 @@ export default function CategoryDetail() {
 
           <DecadeBar years={(tracks ?? []).map((tr) => tr.year)} showLegend />
         </section>
+
+        {reverifying && (
+          <div className="card-panel flex items-center justify-between gap-3 border-neon-cyan/30 bg-neon-cyan/10 px-4 py-3 text-xs text-neon-cyan">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              <span className="truncate font-semibold">
+                {t('detail.reverifying', { done: reverifying.done, total: reverifying.total })}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn-ghost shrink-0 px-2.5 py-1 text-xs"
+              onClick={() => reverifyAbort.current?.abort()}
+            >
+              <X className="h-3.5 w-3.5" />
+              {t('common.cancel')}
+            </button>
+          </div>
+        )}
 
         {/* Search, Sort & Uncertain Filter */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

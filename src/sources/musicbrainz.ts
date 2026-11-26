@@ -7,7 +7,18 @@
 import { traced } from '../services/trace';
 import { cached, db } from '../db/schema';
 import { localComposer, localSoundtrack, localSoundtrackYear, localYear } from './mbLocal';
-import { REWORK_RE, albumFitsMedium, albumMatchesWork, artistMatches, cleanTrackTitle, compareSoundtrackAlbums, titleMatches, type Medium } from '../lib/normalize';
+import {
+  REWORK_RE,
+  albumFitsMedium,
+  albumMatchesWork,
+  artistMatches,
+  cleanTrackTitle,
+  cleanWorkTitle,
+  compareSoundtrackAlbums,
+  isGenericScoreTitle,
+  titleMatches,
+  type Medium,
+} from '../lib/normalize';
 import { yearOf } from '../lib/year';
 
 const API = 'https://musicbrainz.org/ws/2';
@@ -128,8 +139,13 @@ function esc(s: string) {
 }
 
 /**
- * Earliest first-release year per song: local database shards first (songs `y/`, then soundtracks
- * `s/` and composers `c/`), falling back to the live MusicBrainz API only for missing tracks.
+ * Earliest first-release year per song:
+ * - For tracks with soundtrack/album context, checks local soundtrack (`s/` & `c/`) shards FIRST so
+ *   generic score titles ("Main Title", "Prologue", "Credits") match that specific soundtrack instead
+ *   of colliding with an earlier soundtrack by the same composer in `y/`.
+ * - Falls through to local `y/` shards for regular songs and licensed pop songs on Various Artists OSTs
+ *   (skipping unscoped `y/` for generic score titles when work/album context exists).
+ * - Falls back to the live MusicBrainz API only for tracks missing from the local database.
  */
 export async function firstReleaseYears(
   items: { artist: string; title: string; work?: string; album?: string }[],
@@ -150,11 +166,25 @@ export async function firstReleaseYears(
     const slice = cleanedItems.slice(start, start + BATCH);
     const local = await Promise.all(
       slice.map(async (it) => {
-        const y = await localYear(it.artist, it.title).catch(() => undefined);
-        if (typeof y === 'number') return y;
-        if (it.work || it.album) {
+        const generic = isGenericScoreTitle(it.title);
+        const hasContext = !!(it.work || it.album);
+        // 1. Composer soundtrack match first (prevents generic-title collisions & covers single-release OSTs).
+        if (hasContext) {
           const sy = await localSoundtrackYear(it.artist, it.title, { work: it.work, album: it.album }).catch(() => undefined);
-          if (typeof sy === 'number') return sy;
+          if (typeof sy === 'number') {
+            // For non-generic titles, if a lead single dropped 1 year before the OST album, prefer it.
+            if (!generic) {
+              const ly = await localYear(it.artist, it.title).catch(() => undefined);
+              if (typeof ly === 'number' && ly === sy - 1) return ly;
+            }
+            return sy;
+          }
+        }
+        // 2. General songs shard `y/`. Skip unscoped `y/` for generic score titles when work/album is known
+        //    so e.g. "Main Title" by John Williams never picks an unrelated earlier movie.
+        if (!generic || !hasContext) {
+          const y = await localYear(it.artist, it.title).catch(() => undefined);
+          if (typeof y === 'number') return y;
         }
         return undefined;
       }),
@@ -192,8 +222,23 @@ export async function firstReleaseYears(
   return out;
 }
 
-export async function lookupYear({ artist, title }: { artist: string; title: string }): Promise<number | null | undefined> {
-  const query = `recording:"${esc(queryTitle(title))}" AND artist:"${esc(artist)}"`;
+export async function lookupYear({
+  artist,
+  title,
+  work,
+  album,
+}: {
+  artist: string;
+  title: string;
+  work?: string;
+  album?: string;
+}): Promise<number | null | undefined> {
+  const generic = isGenericScoreTitle(title);
+  const scope = work ? cleanWorkTitle(work) : album ? cleanWorkTitle(album) : '';
+  const query =
+    generic && scope
+      ? `recording:"${esc(queryTitle(title))}" AND artist:"${esc(artist)}" AND release:"${esc(scope)}"`
+      : `recording:"${esc(queryTitle(title))}" AND artist:"${esc(artist)}"`;
   let recs: MbRecording[] | null = null;
   try {
     const r = await mb<{ recordings?: MbRecording[] }>(`/recording?query=${encodeURIComponent(query)}&limit=100`);
@@ -227,14 +272,21 @@ export function robustEarliest(years: number[]): number | null {
   return s[0];
 }
 
-const keyOf = (x: { artist: string; title: string }) => `mby:${x.artist.toLowerCase()}|${x.title.toLowerCase()}`;
+const keyOf = (x: { artist: string; title: string; work?: string; album?: string }) => {
+  const base = `mby:${x.artist.toLowerCase()}|${x.title.toLowerCase()}`;
+  if (isGenericScoreTitle(x.title) && (x.work || x.album)) {
+    const scope = cleanWorkTitle(x.work || x.album || '').toLowerCase();
+    return `${base}|${scope}`;
+  }
+  return base;
+};
 
-async function cachedYear(x: { artist: string; title: string }): Promise<number | null | undefined> {
+async function cachedYear(x: { artist: string; title: string; work?: string; album?: string }): Promise<number | null | undefined> {
   const hit = await db.cache.get(keyOf(x)).catch(() => undefined);
   return hit ? (hit.value as number | null) : undefined;
 }
 
-async function storeYear(x: { artist: string; title: string }, y: number | null) {
+async function storeYear(x: { artist: string; title: string; work?: string; album?: string }, y: number | null) {
   await db.cache.put({ key: keyOf(x), value: y, at: Date.now() }).catch(() => {});
 }
 

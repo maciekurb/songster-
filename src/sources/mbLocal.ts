@@ -13,7 +13,9 @@ import {
   albumMatchesWork,
   artistMatches,
   cleanTrackTitle,
+  cleanWorkTitle,
   compareSoundtrackAlbums,
+  isGenericScoreTitle,
   normArtist,
   normTitle,
   similarity,
@@ -203,6 +205,144 @@ function anyArtistMatches(credit: string, artist: string): boolean {
   return credit.split(/\s*(?:,|&|\band\b|feat\.?|ft\.?|featuring)\s*/i).some((part) => part.trim() && artistMatches(part, artist));
 }
 
+export interface LocalSoundtrackMatch {
+  /** Clean game / movie / TV series title for card display. */
+  work: string;
+  /** Matched soundtrack album title from MusicBrainz. */
+  album: string;
+  /** Credited soundtrack artist / composer. */
+  artist: string;
+  /** Earliest release year of the matching soundtrack in MusicBrainz, or null. */
+  year: number | null;
+  /** How the match was established. */
+  matchedBy: 'album+track' | 'album' | 'composer-album' | 'composer-tracklist';
+  /** True when the matched album is a "Various Artists" compilation (licensed pop songs, not original composer score). */
+  variousArtists?: boolean;
+}
+
+/**
+ * Match a track against the offline soundtrack (`s/`) and composer (`c/`) shards.
+ * Works even when Deezer's album title omits "Soundtrack" / "OST" (e.g. "Minecraft - Volume Alpha",
+ * "The Witcher 3: Wild Hunt", "Hollow Knight", "Interstellar").
+ * Also identifies "Various Artists" soundtrack compilations (with `year: null` and `variousArtists: true`)
+ * so callers never misdate or mis-tag pre-existing licensed pop songs.
+ */
+async function localSoundtrackMatchRaw(
+  artist: string,
+  title: string,
+  opts: { work?: string; album?: string } = {},
+): Promise<LocalSoundtrackMatch | null | undefined> {
+  if (!(await mbIndex())) return undefined;
+  const cleaned = cleanTrackTitle(title);
+  const candidates = [
+    ...new Set(
+      [opts.work, opts.album ? workFromAlbum(opts.album) : '', opts.album ? cleanWorkTitle(opts.album) : '', opts.album]
+        .map((s) => s?.trim() ?? '')
+        .filter((s) => s.length >= 2),
+    ),
+  ];
+
+  if (candidates.length) {
+    const allowRework = candidates.some((c) => REWORK_RE.test(c));
+    const shardKeys = [...new Set(candidates.map(shardOf))];
+    const shardLists = await Promise.all(shardKeys.map((k) => shard<StRow[]>('s', k)));
+
+    const trackHits: StRow[] = [];
+    const albumHits: StRow[] = [];
+    let vaHit: StRow | null = null;
+    for (const rows of shardLists) {
+      if (!rows) continue;
+      for (const row of rows) {
+        const [stTitle, stArtist, , stTracks] = row;
+        if (!allowRework && REWORK_RE.test(stTitle)) continue;
+        if (!candidates.some((c) => albumMatchesWork(stTitle, c))) continue;
+        if (anyArtistMatches(stArtist, artist)) {
+          if (stTracks.some((tr) => titleMatches(tr, cleaned, 0.85))) trackHits.push(row);
+          else albumHits.push(row);
+        } else if (VARIOUS_ARTISTS_RE.test(stArtist.trim())) {
+          if (!vaHit || (typeof row[2] === 'number' && (typeof vaHit[2] !== 'number' || row[2] < vaHit[2]))) {
+            vaHit = row;
+          }
+        }
+      }
+    }
+
+    const pickEarliest = (list: StRow[]) => {
+      const dated = list.filter((r) => typeof r[2] === 'number');
+      const sorted = (dated.length ? dated : list).sort((a, b) => (a[2] ?? 9999) - (b[2] ?? 9999) || a[0].length - b[0].length);
+      return sorted[0];
+    };
+
+    if (trackHits.length) {
+      const best = pickEarliest(trackHits);
+      return { work: cleanWorkTitle(best[0]), album: best[0], artist: best[1], year: best[2], matchedBy: 'album+track' };
+    }
+    if (albumHits.length) {
+      const best = pickEarliest(albumHits);
+      return { work: cleanWorkTitle(best[0]), album: best[0], artist: best[1], year: best[2], matchedBy: 'album' };
+    }
+
+    // Fallback: check composer's soundtrack list (`c/` shard) for matching work/album.
+    const compData = (await shard<ComposerShard>('c', shardOf(artist))) ?? {};
+    const compKey = Object.keys(compData).find((k) => anyArtistMatches(k, artist));
+    if (compKey) {
+      const matching = compData[compKey]
+        .filter(([albTitle]) => (allowRework || !REWORK_RE.test(albTitle)) && candidates.some((c) => albumMatchesWork(albTitle, c)))
+        .sort((a, b) => (a[1] ?? 9999) - (b[1] ?? 9999) || a[0].length - b[0].length);
+      if (matching.length) {
+        const [albTitle, y] = matching[0];
+        return { work: cleanWorkTitle(albTitle), album: albTitle, artist: compKey, year: y, matchedBy: 'composer-album' };
+      }
+    }
+
+    if (vaHit) {
+      return { work: cleanWorkTitle(vaHit[0]), album: vaHit[0], artist: vaHit[1], year: null, matchedBy: 'album', variousArtists: true };
+    }
+  }
+
+  // Reverse lookup for tracks on generic compilations / singles: if the artist is a known soundtrack
+  // composer in `c/`, check their soundtracks in `s/` for an unambiguous tracklist match.
+  if (!isGenericScoreTitle(cleaned)) {
+    const compData = (await shard<ComposerShard>('c', shardOf(artist))) ?? {};
+    const compKey = Object.keys(compData).find((k) => anyArtistMatches(k, artist));
+    if (compKey) {
+      const compAlbums = compData[compKey].filter(([albTitle]) => !REWORK_RE.test(albTitle)).slice(0, 30);
+      const sKeys = [...new Set(compAlbums.map(([albTitle]) => shardOf(albTitle)))];
+      const sLists = await Promise.all(sKeys.map((k) => shard<StRow[]>('s', k)));
+      const byWork = new Map<string, StRow[]>();
+      for (const rows of sLists) {
+        if (!rows) continue;
+        for (const row of rows) {
+          const [stTitle, stArtist, , stTracks] = row;
+          if (REWORK_RE.test(stTitle)) continue;
+          if (!anyArtistMatches(stArtist, artist)) continue;
+          if (!stTracks.some((tr) => titleMatches(tr, cleaned, 0.88))) continue;
+          const wk = normTitle(cleanWorkTitle(stTitle));
+          if (!wk) continue;
+          const bucket = byWork.get(wk);
+          if (bucket) bucket.push(row);
+          else byWork.set(wk, [row]);
+        }
+      }
+      // Only attach when unambiguously linked to a single work.
+      if (byWork.size === 1) {
+        const hits = [...byWork.values()][0].sort((a, b) => (a[2] ?? 9999) - (b[2] ?? 9999) || a[0].length - b[0].length);
+        const best = hits[0];
+        return { work: cleanWorkTitle(best[0]), album: best[0], artist: best[1], year: best[2], matchedBy: 'composer-tracklist' };
+      }
+    }
+  }
+
+  return null;
+}
+
+/** True when `artist` appears as a soundtrack composer in the offline `c/` shard. */
+export async function isKnownComposer(artist: string): Promise<boolean> {
+  if (!(await mbIndex())) return false;
+  const compData = (await shard<ComposerShard>('c', shardOf(artist))) ?? {};
+  return Object.keys(compData).some((k) => anyArtistMatches(k, artist));
+}
+
 /**
  * Original release year for a soundtrack track from the offline soundtrack (`s/`) and
  * composer (`c/`) shards. Requires composer match so licensed pop songs on "Various Artists"
@@ -213,41 +353,10 @@ async function localSoundtrackYearRaw(
   title: string,
   opts: { work?: string; album?: string } = {},
 ): Promise<number | null | undefined> {
-  if (!(await mbIndex())) return undefined;
-  const candidates = [...new Set([opts.work, opts.album ? workFromAlbum(opts.album) : '', opts.album].map((s) => s?.trim() ?? '').filter((s) => s.length >= 2))];
-  if (!candidates.length) return null;
-
-  const cleaned = cleanTrackTitle(title);
-  const allowRework = candidates.some((c) => REWORK_RE.test(c));
-  const shardKeys = [...new Set(candidates.map(shardOf))];
-  const shardLists = await Promise.all(shardKeys.map((k) => shard<StRow[]>('s', k)));
-
-  const trackHits: number[] = [];
-  const albumHits: number[] = [];
-  for (const rows of shardLists) {
-    if (!rows) continue;
-    for (const [stTitle, stArtist, stYear, stTracks] of rows) {
-      if (typeof stYear !== 'number') continue;
-      if (!allowRework && REWORK_RE.test(stTitle)) continue;
-      if (!anyArtistMatches(stArtist, artist)) continue;
-      if (!candidates.some((c) => albumMatchesWork(stTitle, c))) continue;
-      if (stTracks.some((tr) => titleMatches(tr, cleaned, 0.85))) trackHits.push(stYear);
-      else albumHits.push(stYear);
-    }
-  }
-  if (trackHits.length) return Math.min(...trackHits);
-  if (albumHits.length) return Math.min(...albumHits);
-
-  // Fallback: check composer's soundtrack list (`c/` shard) for matching work/album.
-  const compData = (await shard<ComposerShard>('c', shardOf(artist))) ?? {};
-  const compKey = Object.keys(compData).find((k) => anyArtistMatches(k, artist));
-  if (compKey) {
-    const compYears = compData[compKey]
-      .filter(([albTitle, y]) => typeof y === 'number' && (allowRework || !REWORK_RE.test(albTitle)) && candidates.some((c) => albumMatchesWork(albTitle, c)))
-      .map(([, y]) => y as number);
-    if (compYears.length) return Math.min(...compYears);
-  }
-  return null;
+  const m = await localSoundtrackMatchRaw(artist, title, opts);
+  if (m === undefined) return undefined;
+  if (!m || m.variousArtists) return null;
+  return m.year;
 }
 
 /** Official soundtrack album + tracklist for a work, from the local index. */
@@ -283,6 +392,9 @@ async function localComposerRaw(name: string): Promise<{ artist: string; albums:
 // ---- traced exports (build log) ----
 export const localYear = (...args: Parameters<typeof localYearRaw>): ReturnType<typeof localYearRaw> =>
   traced('mb-index', 'original year', { artist: args[0], title: args[1] }, () => localYearRaw(...args)) as ReturnType<typeof localYearRaw>;
+
+export const localSoundtrackMatch = (...args: Parameters<typeof localSoundtrackMatchRaw>): ReturnType<typeof localSoundtrackMatchRaw> =>
+  traced('mb-index', 'soundtrack match', { artist: args[0], title: args[1], ...args[2] }, () => localSoundtrackMatchRaw(...args)) as ReturnType<typeof localSoundtrackMatchRaw>;
 
 export const localSoundtrackYear = (...args: Parameters<typeof localSoundtrackYearRaw>): ReturnType<typeof localSoundtrackYearRaw> =>
   traced('mb-index', 'soundtrack year', { artist: args[0], title: args[1], ...args[2] }, () => localSoundtrackYearRaw(...args)) as ReturnType<typeof localSoundtrackYearRaw>;

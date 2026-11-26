@@ -8,8 +8,10 @@ describe('resolveYear', () => {
   it('takes the earliest strong year', () => {
     expect(resolveYear({ wikidata: 1984, musicbrainz: 1985 }).year).toBe(1984);
   });
-  it('uses the work year for soundtracks', () => {
-    expect(resolveYear({ work: 2014, musicbrainz: 2013, deezer: 2014 })).toMatchObject({ year: 2014, source: 'work' });
+  it('prefers recording release year over work year, even when later, and uses work year as confident fallback', () => {
+    expect(resolveYear({ work: 2014, musicbrainz: 2013, deezer: 2014 })).toEqual({ year: 2013, source: 'musicbrainz', uncertain: false });
+    expect(resolveYear({ work: 2011, musicbrainz: 2013, deezer: 2013 })).toEqual({ year: 2013, source: 'musicbrainz', uncertain: false });
+    expect(resolveYear({ work: 2015, deezer: 2022 })).toEqual({ year: 2015, source: 'work', uncertain: false });
   });
   it('flags disagreement when only one strong source', () => {
     expect(resolveYear({ musicbrainz: 1999, deezer: 1990 }).uncertain).toBe(true);

@@ -1,6 +1,7 @@
 import { traced } from '../services/trace';
 import { cached } from '../db/schema';
 import { getJson, rateLimiter } from '../lib/net';
+import { artistMatches, titleMatches } from '../lib/normalize';
 import { yearOf } from '../lib/year';
 
 const API = 'https://www.wikidata.org/w/api.php';
@@ -446,6 +447,173 @@ async function artistsByRaw(opts: { genreQid: string; countryQid?: string | null
   });
 }
 
+const WORK_DESC_OK = /\b(film|movie|video game|computer game|television|tv series|anime|miniseries|animated series|web series|ova|ona)\b/i;
+const WORK_DESC_BAD =
+  /\b(soundtrack|album|song|single|character|console|platform|hardware|handheld|engine|company|developer|publisher|magazine|award|genre|novel|book|comic|manga|discography|compilation|episode|list of)\b/i;
+const SONG_DESC_OK = /\b(song|single|theme|composition|musical work|opening|ending|soundtrack|track|instrumental)\b/i;
+
+const WORK_INSTANCE_QIDS = new Set([
+  'Q11424', // film
+  'Q7889', // video game
+  'Q5398426', // television series
+  'Q63952888', // anime television series
+  'Q202866', // animated feature film
+  'Q581714', // animated series
+  'Q21191270', // television film
+  'Q1259759', // miniseries
+  'Q526877', // web series
+  'Q220898', // original video animation
+  'Q1047299', // original net animation
+]);
+
+function claimEntityIds(e: WdEntity | undefined, prop: string): string[] {
+  return (e?.claims?.[prop] ?? [])
+    .map((c) => (c.mainsnak.datavalue?.value as { id?: string } | undefined)?.id)
+    .filter((id): id is string => !!id && /^Q\d+$/.test(id));
+}
+
+function isWorkEntity(e: WdEntity, desc?: string): boolean {
+  const p31 = claimEntityIds(e, 'P31');
+  if (p31.some((q) => WORK_INSTANCE_QIDS.has(q))) return true;
+  const d = desc ?? '';
+  return WORK_DESC_OK.test(d) && !WORK_DESC_BAD.test(d);
+}
+
+/**
+ * Look up a game / movie / TV series / anime on Wikidata by title and return its localized label
+ * and original release year (P577 publication date or P580 start time).
+ */
+async function lookupWorkReleaseYearRaw(
+  title: string,
+  lang = 'en',
+): Promise<{ qid: string; title: string; year: number | null } | null> {
+  const clean = title.trim();
+  if (clean.length < 2) return null;
+  return cached(`wdworkyr:${lang}:${clean.toLowerCase()}`, 30 * 864e5, async () => {
+    const r = await api<{ search?: { id: string; label?: string; description?: string }[] }>({
+      action: 'wbsearchentities',
+      search: clean,
+      language: 'en',
+      uselang: 'en',
+      type: 'item',
+      limit: '8',
+    });
+    const hits = (r.search ?? []).filter((x) => WORK_DESC_OK.test(x.description ?? '') && !WORK_DESC_BAD.test(x.description ?? ''));
+    const pick = hits.find((x) => titleMatches(x.label ?? '', clean, 0.85)) ?? hits[0];
+    if (!pick) return null;
+    const ent = await api<{ entities?: Record<string, WdEntity> }>({
+      action: 'wbgetentities',
+      ids: pick.id,
+      props: 'claims|labels',
+      languages: lang === 'en' ? 'en|mul' : `${lang}|en|mul`,
+    });
+    const e = ent.entities?.[pick.id];
+    if (!e) return null;
+    const year = claimYear(e, 'P577') ?? claimYear(e, 'P580');
+    return { qid: pick.id, title: label(e, lang) ?? pick.label ?? clean, year };
+  });
+}
+
+/**
+ * Find whether a song (by artist + title) is linked on Wikidata as a soundtrack/theme of a
+ * game, movie, TV series, or anime (checking forward P1441/P361 links and reverse P942 theme-music links).
+ * Returns the localized work title (preferring `lang`, falling back to English) plus work/song years.
+ */
+async function findSongWorkRaw(
+  artist: string,
+  title: string,
+  lang = 'en',
+): Promise<{ work: string; workYear: number | null; songYear: number | null } | null> {
+  const cleanTitle = title.trim();
+  const cleanArtist = artist.trim();
+  if (cleanTitle.length < 2 || cleanArtist.length < 2) return null;
+  return cached(`wdsongwork:${lang}:${cleanArtist.toLowerCase()}|${cleanTitle.toLowerCase()}`, 30 * 864e5, async () => {
+    const r = await api<{ search?: { id: string; label?: string; description?: string }[] }>({
+      action: 'wbsearchentities',
+      search: cleanTitle,
+      language: 'en',
+      uselang: 'en',
+      type: 'item',
+      limit: '8',
+    });
+    let candIds = (r.search ?? [])
+      .filter((x) => SONG_DESC_OK.test(x.description ?? '') && titleMatches(x.label ?? '', cleanTitle, 0.8))
+      .map((x) => x.id)
+      .slice(0, 4);
+
+    if (!candIds.length) {
+      const r2 = await api<{ search?: { id: string; label?: string; description?: string }[] }>({
+        action: 'wbsearchentities',
+        search: `${cleanTitle} ${cleanArtist}`,
+        language: 'en',
+        uselang: 'en',
+        type: 'item',
+        limit: '5',
+      });
+      candIds = (r2.search ?? [])
+        .filter((x) => SONG_DESC_OK.test(x.description ?? '') && titleMatches(x.label ?? '', cleanTitle, 0.8))
+        .map((x) => x.id)
+        .slice(0, 4);
+    }
+    if (!candIds.length) return null;
+
+    const songRes = await api<{ entities?: Record<string, WdEntity> }>({
+      action: 'wbgetentities',
+      ids: candIds.join('|'),
+      props: 'claims|labels',
+      languages: 'en|mul',
+    });
+    const songEnts = candIds.map((id) => songRes.entities?.[id]).filter((e): e is WdEntity => !!e);
+    if (!songEnts.length) return null;
+
+    // Verify performer (P175) or composer (P86) matches `artist`.
+    const artistIds = [...new Set(songEnts.flatMap((e) => [...claimEntityIds(e, 'P175'), ...claimEntityIds(e, 'P86')]))];
+    const artistLabels = artistIds.length ? await getLabels(artistIds, 'en') : new Map<string, string>();
+    const matchedSong = songEnts.find((e) => {
+      const ids = [...claimEntityIds(e, 'P175'), ...claimEntityIds(e, 'P86')];
+      return ids.some((id) => {
+        const lbl = artistLabels.get(id);
+        return lbl ? artistMatches(lbl, cleanArtist) : false;
+      });
+    });
+    if (!matchedSong) return null;
+
+    const songYear = claimYear(matchedSong, 'P577');
+    // Collect candidate work QIDs from forward links (P1441 present in work, P361 part of)
+    // and reverse P942 ("theme music" on a film/game/TV/anime pointing to this song).
+    const linkedIds = new Set<string>([...claimEntityIds(matchedSong, 'P1441'), ...claimEntityIds(matchedSong, 'P361')]);
+    const rev = await api<{ query?: { search?: { title: string }[] } }>({
+      action: 'query',
+      list: 'search',
+      srsearch: `haswbstatement:P942=${matchedSong.id}`,
+      srlimit: '5',
+      srprop: '',
+    }).catch(() => null);
+    (rev?.query?.search ?? []).forEach((x) => {
+      if (/^Q\d+$/.test(x.title)) linkedIds.add(x.title);
+    });
+    if (!linkedIds.size) return null;
+
+    const workRes = await api<{ entities?: Record<string, WdEntity & { descriptions?: Record<string, { value: string }> }> }>({
+      action: 'wbgetentities',
+      ids: [...linkedIds].slice(0, 10).join('|'),
+      props: 'claims|labels|descriptions',
+      languages: lang === 'en' ? 'en|mul' : `${lang}|en|mul`,
+    });
+    for (const id of linkedIds) {
+      const we = workRes.entities?.[id];
+      if (!we) continue;
+      const desc = we.descriptions?.en?.value ?? we.descriptions?.[lang]?.value;
+      if (!isWorkEntity(we, desc)) continue;
+      const workTitle = label(we, lang);
+      if (!workTitle) continue;
+      const workYear = claimYear(we, 'P577') ?? claimYear(we, 'P580');
+      return { work: workTitle, workYear, songYear };
+    }
+    return null;
+  });
+}
+
 // ---- traced exports (build log) ----
 export const findEntity = (...args: Parameters<typeof findEntityRaw>): ReturnType<typeof findEntityRaw> =>
   traced('wikidata', 'find entity', { label: args[0], lang: args[1] }, () => findEntityRaw(...args)) as ReturnType<typeof findEntityRaw>;
@@ -483,3 +651,9 @@ export const verifyWorks = (...args: Parameters<typeof verifyWorksRaw>): ReturnT
   traced('wikidata', 'verify works (batch)', { titles: args[0], type: args[1] }, () => verifyWorksRaw(...args), {
     summarize: (m) => [...m.entries()].map(([t, w]) => `${t} → ${w ? `${w.title} (${w.year ?? '?'}) [${w.qid}]` : 'not found'}`),
   }) as ReturnType<typeof verifyWorksRaw>;
+
+export const lookupWorkReleaseYear = (...args: Parameters<typeof lookupWorkReleaseYearRaw>): ReturnType<typeof lookupWorkReleaseYearRaw> =>
+  traced('wikidata', 'work release year', { title: args[0], lang: args[1] }, () => lookupWorkReleaseYearRaw(...args)) as ReturnType<typeof lookupWorkReleaseYearRaw>;
+
+export const findSongWork = (...args: Parameters<typeof findSongWorkRaw>): ReturnType<typeof findSongWorkRaw> =>
+  traced('wikidata', 'song → game/movie/TV work', { artist: args[0], title: args[1], lang: args[2] }, () => findSongWorkRaw(...args)) as ReturnType<typeof findSongWorkRaw>;
