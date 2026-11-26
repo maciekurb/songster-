@@ -71,7 +71,17 @@ python -I scripts/build-steam-index.py    # SteamSpy → public/steam/ (owners, 
 
 ## Deploy
 
-`dist/` is a static site with hash routing and a relative base, so it works from any path (Cloudflare Pages, GitHub Pages, Netlify). HTTPS is required for the camera scanner and PWA installation. When printing, set **App address in QR codes** to the deployed URL.
+`dist/` is a static PWA with hash routing. It supports both relative builds (`npm run build`, default `base: './'`) and subpath builds (`VITE_BASE=/songster/ npm run build`).
+
+### GitHub Pages (automatic via GitHub Actions)
+
+This repository includes [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which automatically sets `VITE_BASE` for your repository path (e.g. `/songster/`), builds the production PWA with its Service Worker, and deploys `dist/` to GitHub Pages on every push to `master`/`main`:
+
+1. Create the repository on GitHub (e.g. `songster`) and push: `git push -u origin master`.
+2. In GitHub **Settings → Pages**, set **Source** to **GitHub Actions**.
+3. Open `https://<user>.github.io/songster/` in Safari on iOS → **Share → Add to Home Screen** → launch the Home Screen icon once while online so iOS caches the app for offline/server-independent use.
+
+HTTPS is required for the camera scanner and PWA installation. When printing, set **App address in QR codes** to the deployed URL.
 
 ## Data sources
 

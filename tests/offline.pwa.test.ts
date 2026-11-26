@@ -34,12 +34,35 @@ function findBrowserExecutable(): string | undefined {
   return candidates.find((p) => existsSync(p));
 }
 
+function detectMountPrefix(rootDir: string): string {
+  try {
+    const manifest = JSON.parse(readFileSync(join(rootDir, 'manifest.webmanifest'), 'utf8')) as { start_url?: string };
+    const start = manifest.start_url ?? './';
+    if (start.startsWith('/') && start.length > 1) return start.replace(/\/+$/, '');
+  } catch {
+    /* default root */
+  }
+  return '';
+}
+
 function startDistServer(rootDir: string): Promise<{ server: Server; url: string; close: () => Promise<void> }> {
+  const prefix = detectMountPrefix(rootDir);
   return new Promise((resolveStart, rejectStart) => {
     const sockets = new Set<import('node:net').Socket>();
     const server = createServer((req, res) => {
       const rawPath = (req.url ?? '/').split('?')[0];
-      const rel = rawPath === '/' ? 'index.html' : rawPath.replace(/^\/+/, '');
+      if (prefix && rawPath === prefix) {
+        res.writeHead(301, { Location: `${prefix}/` });
+        res.end();
+        return;
+      }
+      if (prefix && !rawPath.startsWith(`${prefix}/`)) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const stripped = prefix ? rawPath.slice(prefix.length) : rawPath;
+      const rel = stripped === '/' || stripped === '' ? 'index.html' : stripped.replace(/^\/+/, '');
       const full = resolve(rootDir, rel);
       if (!full.startsWith(rootDir) || !existsSync(full) || statSync(full).isDirectory()) {
         res.writeHead(404);
@@ -64,7 +87,7 @@ function startDistServer(rootDir: string): Promise<{ server: Server; url: string
           for (const sock of sockets) sock.destroy();
           server.close(() => res());
         });
-      resolveStart({ server, url: `http://localhost:${port}`, close });
+      resolveStart({ server, url: `http://localhost:${port}${prefix}`, close });
     });
   });
 }
