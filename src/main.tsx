@@ -2,11 +2,11 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/outfit';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
 import App from './App';
+import { initPwa } from './lib/pwa';
 import './index.css';
 
-registerSW({ immediate: true });
+initPwa();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

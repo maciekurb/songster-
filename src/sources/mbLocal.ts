@@ -6,6 +6,7 @@
  * and legacy v1 (flat prefix-sharded y/<xx>.json: [[artist, title, year], ...]).
  */
 import { traced } from '../services/trace';
+import { fetchLocalIndexJson, resetLocalHostState } from './localIndex';
 import {
   REWORK_RE,
   VARIOUS_ARTISTS_RE,
@@ -104,34 +105,43 @@ export function shardOf(s: string): string {
   return first ? `x${first.codePointAt(0)! % 97}` : '__';
 }
 
-async function getJson<T>(path: string): Promise<T | null> {
-  try {
-    const res = await fetch(`${BASE}/${path}`);
-    // The dev server / SPA fallback answers missing files with index.html.
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
-  }
-}
-
 let manifestP: Promise<MbIndexManifest | null> | null = null;
 export function mbIndex(): Promise<MbIndexManifest | null> {
-  return (manifestP ??= getJson<MbIndexManifest>('manifest.json').then((m) => (m && (m.version === 2 || m.version === 1) ? m : null)));
+  if (!manifestP) {
+    const p = fetchLocalIndexJson<MbIndexManifest>(`${BASE}/manifest.json`).then((res) => {
+      if (res.status === 'unreachable') {
+        if (manifestP === p) manifestP = null;
+        return null;
+      }
+      return res.status === 'ok' && (res.data.version === 2 || res.data.version === 1) ? res.data : null;
+    });
+    manifestP = p;
+  }
+  return manifestP;
 }
 
 const shards = new Map<string, Promise<unknown>>();
 function shard<T>(kind: 'y' | 's' | 'c', key: string): Promise<T | null> {
   const k = `${kind}/${key}`;
-  if (!shards.has(k)) shards.set(k, getJson<T>(`${k}.json`));
+  if (!shards.has(k)) {
+    const p = fetchLocalIndexJson<T>(`${BASE}/${k}.json`).then((res) => {
+      if (res.status === 'unreachable') {
+        if (shards.get(k) === p) shards.delete(k);
+        return null;
+      }
+      return res.status === 'ok' ? res.data : null;
+    });
+    shards.set(k, p);
+  }
   return shards.get(k) as Promise<T | null>;
 }
 
-/** Reset cached manifest & shards (for tests). */
+/** Reset cached manifest, shards, and host reachability state (for tests). */
 export function resetMbLocalCache(): void {
   manifestP = null;
   shards.clear();
   yearMapsV1.clear();
+  resetLocalHostState();
 }
 
 type YearRowV1 = [string, string, number];

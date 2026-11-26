@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -10,19 +11,24 @@ import {
   FileSearch,
   Globe,
   HardDrive,
+  Loader2,
+  ShieldCheck,
   Shuffle,
   Sliders,
   Trash2,
+  WifiOff,
 } from 'lucide-react';
 import { useFeedback } from '../components/Feedback';
 import { Page, Toggle, formatBytes } from '../components/ui';
 import { db, getSettings, saveSettings, type Settings as S } from '../db/schema';
 import { useI18n } from '../lib/i18n';
+import { requestPersistentStorage, usePwaState } from '../lib/pwa';
 import { mbIndex, type MbIndexManifest } from '../sources/mbLocal';
 
 export default function Settings() {
   const { lang, setLang, t } = useI18n();
   const { toast } = useFeedback();
+  const pwa = usePwaState();
   const [s, setS] = useState<S | null>(null);
   const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
   const [index, setIndex] = useState<MbIndexManifest | null | undefined>(undefined);
@@ -213,6 +219,59 @@ export default function Settings() {
           <div className="flex items-center gap-2 font-display text-sm font-bold text-white">
             <HardDrive className="h-4 w-4 text-zinc-400" />
             {t('settings.storageSection')}
+          </div>
+
+          <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
+            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
+              <WifiOff className="h-3.5 w-3.5 text-neon-cyan" />
+              {t('settings.offlineTitle')}
+            </div>
+
+            {pwa.status === 'ready' ? (
+              <div className="flex flex-col gap-2">
+                <p className="flex items-start gap-1.5 text-xs leading-relaxed text-emerald-300">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{t('settings.offlineReady', { n: pwa.cachedAssets })}</span>
+                </p>
+                <p className="text-xs leading-relaxed text-zinc-400">{t('settings.offlineReadySub')}</p>
+              </div>
+            ) : pwa.status === 'checking' ? (
+              <p className="flex items-center gap-1.5 text-xs text-zinc-400">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-neon-cyan" />
+                <span>{t('settings.offlineChecking')}</span>
+              </p>
+            ) : pwa.status === 'dev' ? (
+              <p className="text-xs leading-relaxed text-zinc-400">{t('settings.offlineDev')}</p>
+            ) : pwa.status === 'unsupported' ? (
+              <p className="flex items-start gap-1.5 text-xs leading-relaxed text-neon-orange">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{t('settings.offlineUnsupported')}</span>
+              </p>
+            ) : (
+              <p className="flex items-start gap-1.5 text-xs leading-relaxed text-neon-orange">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{t('settings.offlineError', { err: pwa.error ?? 'unknown' })}</span>
+              </p>
+            )}
+
+            {pwa.persisted === true ? (
+              <p className="mt-2 flex items-start gap-1.5 border-t border-white/[0.06] pt-2 text-xs leading-relaxed text-emerald-300/90">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{t('settings.storagePersisted')}</span>
+              </p>
+            ) : pwa.persisted === false ? (
+              <div className="mt-2 flex flex-col gap-2 border-t border-white/[0.06] pt-2">
+                <p className="text-xs leading-relaxed text-zinc-400">{t('settings.storageBestEffort')}</p>
+                <button
+                  type="button"
+                  className="btn-ghost self-start px-3 py-1.5 text-xs"
+                  onClick={() => void requestPersistentStorage().then(refresh)}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-neon-cyan" />
+                  {t('settings.storageProtectBtn')}
+                </button>
+              </div>
+            ) : null}
           </div>
 
           <Link

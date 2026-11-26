@@ -99,12 +99,15 @@ class AudioEngine {
     this.clipLen = opts.clipLength;
     this.set({ ready: false, error: undefined, progress: 0, mode: 'none' });
 
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     let url: string | null = null;
-    if (t.deezerId && (t.previewSource === 'deezer' || !t.previewUrl)) url = await freshPreview(t.deezerId).catch(() => null);
-    if (!url && t.previewUrl && t.previewSource === 'itunes') url = t.previewUrl;
-    if (!url && !t.youtubeId) {
-      const it = await findItunes(t.artist, t.title).catch(() => null);
-      url = it?.previewUrl ?? null;
+    if (!offline) {
+      if (t.deezerId && (t.previewSource === 'deezer' || !t.previewUrl)) url = await freshPreview(t.deezerId).catch(() => null);
+      if (!url && t.previewUrl && t.previewSource === 'itunes') url = t.previewUrl;
+      if (!url && !t.youtubeId) {
+        const it = await findItunes(t.artist, t.title).catch(() => null);
+        url = it?.previewUrl ?? null;
+      }
     }
     if (seq !== this.prepareSeq) return;
 
@@ -117,7 +120,7 @@ class AudioEngine {
       this.set({ ready: true, mode: 'audio' });
       return;
     }
-    if (t.youtubeId && this.ytHost) {
+    if (!offline && t.youtubeId && this.ytHost) {
       this.mode = 'youtube';
       this.set({ mode: 'youtube' });
       let yt: YtPlayer;
@@ -136,7 +139,13 @@ class AudioEngine {
       return;
     }
     this.mode = 'none';
-    this.set({ ready: false, mode: 'none', error: 'No playable audio for this song. Add a YouTube link in the category editor.' });
+    this.set({
+      ready: false,
+      mode: 'none',
+      error: offline
+        ? 'Device is offline — audio previews require internet access (you can still flip and reveal cards).'
+        : 'No playable audio for this song. Add a YouTube link in the category editor.',
+    });
   }
 
   /** Call directly from a click/tap handler. */

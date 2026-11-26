@@ -28,11 +28,19 @@ An installable PWA (iOS + Android + Desktop) for a music year-guessing party gam
 ```sh
 npm install
 npm run dev        # http://localhost:5173
-npm run dev:lan    # HTTPS LAN dev server on port 5443 (for testing on iPhone / Android)
+npm run dev:lan    # HTTPS LAN dev server on port 5443 (development only; no offline SW)
 npm test           # unit & E2E tests (also writes test-output/cards.pdf)
 node scripts/check-pdf.mjs test-output/cards.pdf   # rasterize the PDF + decode every QR
-npm run build      # static site in dist/
+npm run build      # static PWA in dist/
+npm run preview:lan  # serve production dist/ over LAN HTTPS (supports SSL_CERT & SSL_KEY)
 ```
+
+## Offline & server-independent mode
+
+Once visited or installed from a **production build** served over **trusted HTTPS** (GitHub Pages, Cloudflare Pages, Netlify, Tailscale HTTPS, or `mkcert` with `SSL_CERT`/`SSL_KEY` + `npm run preview:lan`) or `http://localhost`, Songster precaches its entire app shell, fonts, QR scanner worker, and PDF generator in a self-contained Service Worker and requests persistent storage:
+
+- **Hosting server down / phone off home LAN**: Songster still launches, plays your saved decks, scans printed QR cards, generates duplex PDFs, and builds/verifies new decks (falling back immediately from unreachable local `mbdata` shards to live MusicBrainz/Wikidata/Deezer APIs without hanging).
+- **Note on dev & self-signed certs**: `npm run dev` / `npm run dev:lan` (and untrusted self-signed certificates) cannot register a Service Worker in mobile browsers; check **Settings → Storage & diagnostics** to confirm the app shows *"Ready to work without server"*.
 
 ## Local MusicBrainz database (recommended)
 

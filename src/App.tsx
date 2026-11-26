@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { FeedbackProvider } from './components/Feedback';
-import { I18nProvider } from './lib/i18n';
+import { FeedbackProvider, useFeedback } from './components/Feedback';
+import { I18nProvider, useI18n } from './lib/i18n';
+import { usePwaState } from './lib/pwa';
 import Categories from './routes/Categories';
 import CreateCategory from './routes/CreateCategory';
 import CategoryDetail from './routes/CategoryDetail';
@@ -21,10 +22,27 @@ function ScrollToTop() {
   return null;
 }
 
+function OfflineReadyNotifier() {
+  const { justCached } = usePwaState();
+  const { toast } = useFeedback();
+  const { t } = useI18n();
+  const notified = useRef(false);
+
+  useEffect(() => {
+    if (justCached && !notified.current) {
+      notified.current = true;
+      toast.success(t('pwa.offlineReadyToast'));
+    }
+  }, [justCached, toast, t]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <I18nProvider>
       <FeedbackProvider>
+        <OfflineReadyNotifier />
         <HashRouter>
           <ScrollToTop />
           <Routes>

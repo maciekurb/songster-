@@ -323,6 +323,9 @@ export function CardBackFace({ track }: { track: Pick<Track, 'artist' | 'title' 
           <img
             src={track.coverUrl}
             alt=""
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
             className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md ring-2 ring-black/15"
           />
         )}

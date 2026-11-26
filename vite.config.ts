@@ -10,8 +10,12 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      // All static icons & assets in dist/ are already matched once by workbox.globPatterns;
+      // keeping includeAssets empty + includeManifestIcons false prevents duplicate precache entries.
+      includeAssets: [],
+      includeManifestIcons: false,
       manifest: {
+        id: './',
         name: 'Songster',
         short_name: 'Songster',
         description: 'Music year-guessing card game: print QR cards or play without them.',
@@ -28,22 +32,37 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ttf,woff2}'],
+        // Inline the Workbox runtime so sw.js is a single self-contained file with zero external importScripts.
+        inlineWorkboxRuntime: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        cleanupOutdatedCaches: true,
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,ttf,woff2}'],
+        globIgnores: ['**/mbdata/**', '**/imdb/**', '**/steam/**'],
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
+        ignoreURLParametersMatching: [/.*/],
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/\/(mbdata|imdb|steam)\//],
-        // Offline MusicBrainz index: fetched on demand, kept once loaded.
+        // Offline MusicBrainz & popularity indexes: fetched on demand, kept indefinitely once cached
+        // so the app keeps working even when the hosting server is unreachable.
         runtimeCaching: [
           {
             urlPattern: /\/mbdata\/.*\.json$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'mbdata', expiration: { maxEntries: 5000 } },
+            options: {
+              cacheName: 'mbdata',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 5000 },
+            },
           },
-          // Offline popularity indexes (IMDb votes, Steam owners): small shards, refreshed weekly.
           {
             urlPattern: /\/(imdb|steam)\/.*\.json$/,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'popularity', expiration: { maxEntries: 300, maxAgeSeconds: 7 * 86400 } },
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'popularity',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 300 },
+            },
           },
         ],
       },
