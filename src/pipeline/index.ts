@@ -59,7 +59,8 @@ export interface PlaylistRef {
 }
 
 export interface MergePlaylistsOptions {
-  target?: number;
+  /** Max songs to keep, or `null` / `Infinity` to import all songs from the selected playlist(s). */
+  target?: number | null;
   yearFrom?: number;
   yearTo?: number;
   onePerArtist?: boolean;
@@ -76,7 +77,7 @@ const MAX_ROUNDS = 6;
 
 async function persistBuildLog(
   tracer: Tracer,
-  meta: { name: string; prompt: string; target: number; builtIn: boolean; source: 'playlists' | 'topic' },
+  meta: { name: string; prompt: string; target: number | null; builtIn: boolean; source: 'playlists' | 'topic' },
   outcome: BuildLog['outcome'],
   cat?: Category,
   error?: string,
@@ -333,9 +334,10 @@ export async function importDeezerPlaylists(
   if (!playlists.length) throw new Error('Select at least one playlist to import.');
   const tracer = new Tracer();
   setActiveTracer(tracer);
-  const target = opts.target ?? 100;
+  const unlimited = opts.target === null || opts.target === Infinity;
+  const target = unlimited ? Infinity : (opts.target ?? 100);
   const queryTag = `deezer:${playlists.map((p) => p.id).join(',')}`;
-  const meta = { name, prompt: queryTag, target, builtIn: false, source: 'playlists' as const };
+  const meta = { name, prompt: queryTag, target: unlimited ? null : target, builtIn: false, source: 'playlists' as const };
   const log = (m: string) => {
     opts.onLog?.(m);
     tracer.log(m);
@@ -351,9 +353,19 @@ export async function importDeezerPlaylists(
     for (let i = 0; i < playlists.length; i++) {
       checkAbort(opts.signal);
       const p = playlists[i];
-      const tracks = await playlistTracks(p.id, 400);
-      const playable = tracks.filter((t) => !!t.preview);
       const label = p.title || `Playlist ${p.id}`;
+      const tracks = await playlistTracks(p.id, Infinity, {
+        signal: opts.signal,
+        onPage: (loaded, total) => {
+          progress({
+            phase: 'playlists',
+            done: i,
+            total: playlists.length,
+            message: total ? `${label}: ${loaded}/${total}` : `${label}: ${loaded}`,
+          });
+        },
+      });
+      const playable = tracks.filter((t) => !!t.preview);
       fetched.push({ label, tracks: playable });
       rawTotal += playable.length;
       log(`“${label}”: ${playable.length} playable tracks${tracks.length > playable.length ? ` (${tracks.length - playable.length} without preview skipped)` : ''}`);
@@ -362,7 +374,7 @@ export async function importDeezerPlaylists(
 
     const hasYearFilter = !!(opts.yearFrom || opts.yearTo);
     // When filtering by year, fetch a wider candidate pool before year lookup so we still hit `target`.
-    const poolLimit = hasYearFilter ? Math.min(300, Math.max(target * 2, 120)) : target;
+    const poolLimit = unlimited ? Infinity : hasYearFilter ? Math.max(target * 2, 120) : target;
     const merged = mergePlaylistTracks(fetched, { onePerArtist: opts.onePerArtist, limit: poolLimit });
     if (!merged.length) throw new Error('None of the selected playlists had playable tracks on Deezer.');
 
@@ -465,7 +477,7 @@ export async function importDeezerPlaylists(
 
     if (worksFound) log(`Detected game/movie/TV work titles for ${worksFound} track(s)`);
     if (droppedByYear) log(`Year filter (${yf ?? '…'}–${yt ?? '…'}): kept ${resolved.length}, dropped ${droppedByYear}`);
-    const finalTracks = resolved.slice(0, target);
+    const finalTracks = unlimited ? resolved : resolved.slice(0, target);
     if (!finalTracks.length) throw new Error(`No songs matched the year range ${yf ?? '…'}–${yt ?? '…'}. Try widening the years.`);
 
     tracer.setPhase('3 save');
@@ -498,5 +510,5 @@ export async function importDeezerPlaylists(
 
 /** Convenience wrapper: import a single Deezer playlist directly as a category. */
 export async function importDeezerPlaylist(id: number, name: string, onLog?: (m: string) => void, signal?: AbortSignal): Promise<Category> {
-  return (await importDeezerPlaylists([{ id }], name, { target: 400, onLog, signal })).category;
+  return (await importDeezerPlaylists([{ id }], name, { target: null, onLog, signal })).category;
 }

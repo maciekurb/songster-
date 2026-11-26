@@ -138,8 +138,10 @@ export default function CreateCategory() {
   const [plFilter, setPlFilter] = useState('');
   const [peekId, setPeekId] = useState<number | null>(null);
   const [peekTracks, setPeekTracks] = useState<Record<number, DzTrack[]>>({});
+  const [peekLoadedAll, setPeekLoadedAll] = useState<Record<number, boolean>>({});
   const [peekLoading, setPeekLoading] = useState<number | null>(null);
   const [selected, setSelected] = useState<DzPlaylist[]>([]);
+  const [allSongs, setAllSongs] = useState(false);
   const [onePerArtist, setOnePerArtist] = useState(true);
   const [yearFrom, setYearFrom] = useState('');
   const [yearTo, setYearTo] = useState('');
@@ -289,8 +291,9 @@ export default function CreateCategory() {
   const loadAllPeekTracks = async (plId: number) => {
     setPeekLoading(plId);
     try {
-      const list = await playlistTracks(plId, 200);
+      const list = await playlistTracks(plId, Infinity);
       setPeekTracks((cur) => ({ ...cur, [plId]: list }));
+      setPeekLoadedAll((cur) => ({ ...cur, [plId]: true }));
     } finally {
       setPeekLoading((cur) => (cur === plId ? null : cur));
     }
@@ -336,6 +339,10 @@ export default function CreateCategory() {
             .join(' + ') + (selected.length > 2 ? ` (+${selected.length - 2})` : '')
         : '');
 
+  const totalSelectedTracks = selected.reduce((sum, p) => sum + (p.nb_tracks || 0), 0);
+  const playlistSliderMax = Math.max(250, Math.min(2000, Math.ceil(totalSelectedTracks / 10) * 10));
+  const effectivePlaylistTarget = allSongs ? null : Math.min(target, playlistSliderMax);
+
   const runPlaylists = async () => {
     if (!selected.length) return;
     searchAbort.current?.abort();
@@ -356,7 +363,7 @@ export default function CreateCategory() {
         selected.map((p) => ({ id: p.id, title: p.title })),
         suggestedName || 'Merged playlists',
         {
-          target,
+          target: effectivePlaylistTarget,
           yearFrom: yf,
           yearTo: yt,
           onePerArtist,
@@ -388,10 +395,11 @@ export default function CreateCategory() {
     const log = (m: string) => setLogs((l) => [...l, m]);
     try {
       const directId = parsePlaylistId(p);
+      const topicTarget = Math.min(target, 250);
       const cat = directId
         ? (
             await importDeezerPlaylists([{ id: directId }], name.trim() || `Deezer playlist ${directId}`, {
-              target,
+              target: topicTarget,
               signal: ctrl.signal,
               onLog: log,
               onProgress: setProgress,
@@ -401,7 +409,7 @@ export default function CreateCategory() {
             await buildCategory({
               name: name.trim() || (builtin ? builtinName(builtin.id, builtin.name) : p),
               prompt: p,
-              target,
+              target: topicTarget,
               plan: builtin?.plan,
               builtIn: !!builtin,
               categoryId: builtin?.id,
@@ -488,23 +496,45 @@ export default function CreateCategory() {
           />
         </label>
 
-        <label className="flex flex-col gap-2">
-          <span className="flex items-center justify-between text-xs font-medium text-zinc-300">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-zinc-300">
             <span>{t('create.maxSongs')}</span>
-            <span className="rounded-md bg-neon-pink/15 px-2 py-0.5 font-display font-bold tabular-nums text-neon-pink">
-              {target}
-            </span>
-          </span>
-          <input
-            type="range"
-            min={30}
-            max={250}
-            step={10}
-            value={target}
-            onChange={(e) => setTarget(Number(e.target.value))}
-            style={{ '--slider-accent': '#ff2e88' } as React.CSSProperties}
-          />
-        </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAllSongs((v) => !v)}
+                aria-pressed={allSongs}
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
+                  allSongs
+                    ? 'border-neon-pink bg-neon-pink text-white shadow-[0_0_12px_-3px_rgba(255,46,136,0.8)]'
+                    : 'border-white/[0.12] bg-white/[0.04] text-zinc-300 hover:border-neon-pink/50 hover:text-white'
+                }`}
+              >
+                {allSongs && totalSelectedTracks > 0
+                  ? t('create.allSongsCount', { n: totalSelectedTracks })
+                  : t('create.allSongs')}
+              </button>
+              {!allSongs && (
+                <span className="rounded-md bg-neon-pink/15 px-2 py-0.5 font-display font-bold tabular-nums text-neon-pink">
+                  {Math.min(target, playlistSliderMax)}
+                </span>
+              )}
+            </div>
+          </div>
+          {!allSongs ? (
+            <input
+              type="range"
+              min={30}
+              max={playlistSliderMax}
+              step={10}
+              value={Math.min(target, playlistSliderMax)}
+              onChange={(e) => setTarget(Number(e.target.value))}
+              style={{ '--slider-accent': '#ff2e88' } as React.CSSProperties}
+            />
+          ) : (
+            <p className="text-[11px] text-zinc-400">{t('create.allSongsHint')}</p>
+          )}
+        </div>
 
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -904,7 +934,7 @@ export default function CreateCategory() {
                                         );
                                       })}
                                     </ol>
-                                    {p.nb_tracks > tracks.length && (
+                                    {p.nb_tracks > tracks.length && !peekLoadedAll[p.id] && (
                                       <button
                                         type="button"
                                         disabled={peekLoading === p.id}
@@ -1011,7 +1041,7 @@ export default function CreateCategory() {
                   <span className="flex items-center justify-between text-xs font-medium text-zinc-300">
                     <span>{t('create.maxSongs')}</span>
                     <span className="rounded-md bg-neon-purple/15 px-2 py-0.5 font-display font-bold tabular-nums text-neon-purple">
-                      {target}
+                      {Math.min(target, 250)}
                     </span>
                   </span>
                   <input
@@ -1019,7 +1049,7 @@ export default function CreateCategory() {
                     min={30}
                     max={250}
                     step={10}
-                    value={target}
+                    value={Math.min(target, 250)}
                     onChange={(e) => setTarget(Number(e.target.value))}
                     style={{ '--slider-accent': '#a855f7' } as React.CSSProperties}
                   />

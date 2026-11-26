@@ -27,7 +27,20 @@ const PLAYLISTS: Record<number, DzTrack[]> = {
     makeTrack(8, 'Linked Horizon', 'Guren no Yumiya', 600_000, '2013-07-10', 'https://cdn/8', 'Attack on Titan Original Soundtrack'),
     makeTrack(9, 'Hans Zimmer', 'Time', 820_000, '2010-07-16', 'https://cdn/9', 'Inception (Music from the Motion Picture)'), // duplicate shared across playlists 202 + 303
   ],
+  404: Array.from({ length: 320 }, (_, i) =>
+    makeTrack(
+      1000 + i,
+      `Artist ${i + 1}`,
+      `Mega Hit ${i + 1}`,
+      500_000 - i,
+      i < 280 ? '2005-06-01' : '1995-06-01',
+      `https://cdn/${1000 + i}`,
+      `Album ${i + 1}`,
+    ),
+  ),
 };
+
+const playlistTrackCalls: { id: number; max?: number }[] = [];
 
 const MB_YEARS: Record<string, number> = {
   'smash mouth|all star': 1999,
@@ -56,7 +69,10 @@ vi.mock('../src/db/schema', async (orig) => {
 });
 
 vi.mock('../src/sources/deezer', () => ({
-  playlistTracks: async (id: number) => PLAYLISTS[id] ?? [],
+  playlistTracks: async (id: number, max?: number) => {
+    playlistTrackCalls.push({ id, max });
+    return PLAYLISTS[id] ?? [];
+  },
   getTrack: async () => null,
 }));
 
@@ -79,6 +95,7 @@ const { importDeezerPlaylists, mergePlaylistTracks } = await import('../src/pipe
 
 beforeEach(() => {
   savedTracks = [];
+  playlistTrackCalls.length = 0;
 });
 
 describe('human-curated playlist merge', () => {
@@ -126,6 +143,29 @@ describe('human-curated playlist merge', () => {
     expect(savedTracks.find((t) => t.title === 'Time')?.work).toBe('Inception');
     expect(savedTracks.find((t) => t.title === 'Guren no Yumiya')?.work).toBe('Attack on Titan');
     expect(savedTracks.find((t) => t.title === 'Silhouette')?.work).toBeUndefined();
+  });
+
+  it('imports all playable tracks from a large playlist (>250) when target is null', async () => {
+    const { category } = await importDeezerPlaylists(
+      [{ id: 404, title: 'Mega 320' }],
+      'Mega 320',
+      { target: null, onePerArtist: true },
+    );
+
+    expect(playlistTrackCalls).toEqual([{ id: 404, max: Infinity }]);
+    expect(category.trackIds).toHaveLength(320);
+    expect(savedTracks).toHaveLength(320);
+  });
+
+  it('imports all matching tracks (>250) when target is null with a year filter', async () => {
+    const { category } = await importDeezerPlaylists(
+      [{ id: 404, title: 'Mega 320' }],
+      'Mega 2000s',
+      { target: null, onePerArtist: true, yearFrom: 2000, yearTo: 2009 },
+    );
+
+    expect(category.trackIds).toHaveLength(280);
+    expect(savedTracks).toHaveLength(280);
   });
 
   it('extracts work titles cleanly and ignores generic compilations', () => {

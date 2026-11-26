@@ -457,4 +457,49 @@ describe('UI/UX regression suite (mobile viewport)', () => {
       await page.context().close();
     }
   });
+
+  it('12. Large playlist (>250 tracks) allows selecting All songs or raising max songs above 250', async () => {
+    const page = await openApp('/categories/new', MOBILE_VIEWPORT, 2);
+    try {
+      await page.route(/api\.deezer\.com\/playlist\/54321/, async (route) => {
+        const url = new URL(route.request().url());
+        const cb = url.searchParams.get('callback');
+        const payload = JSON.stringify({
+          id: 54321,
+          title: 'Mega 420 Hits',
+          nb_tracks: 420,
+          fans: 5000,
+          user: { name: 'Curator' },
+        });
+        await route.fulfill({
+          status: 200,
+          contentType: cb ? 'application/javascript' : 'application/json',
+          body: cb ? `${cb}(${payload});` : payload,
+        });
+      });
+
+      const searchInput = page.locator('input[placeholder*="Anime"], input[placeholder*="Polskie"]').first();
+      await searchInput.fill('https://www.deezer.com/playlist/54321');
+      await page.getByRole('button', { name: /^Search$/i }).click();
+
+      const headerAction = page.locator('header').getByRole('button', { name: /Merge mix|Mix|Configure/i });
+      await headerAction.waitFor({ state: 'visible' });
+      await headerAction.click();
+
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor({ state: 'visible' });
+
+      // Slider max expands to match the 420-track playlist (not stuck at 250)
+      const slider = dialog.locator('input[type="range"]');
+      await expect(slider.getAttribute('max')).resolves.toBe('420');
+
+      // Clicking "All songs" switches to unlimited mode showing All (~420) and hides the cap slider
+      const allBtn = dialog.getByRole('button', { name: /All songs/i });
+      await allBtn.click();
+      await expect(dialog.getByRole('button', { name: /All \(~420\)/i }).getAttribute('aria-pressed')).resolves.toBe('true');
+      await expect(slider.count()).resolves.toBe(0);
+    } finally {
+      await page.context().close();
+    }
+  });
 });

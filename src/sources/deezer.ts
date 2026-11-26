@@ -1,5 +1,5 @@
 import { cached } from '../db/schema';
-import { jsonp, rateLimiter } from '../lib/net';
+import { checkAbort, jsonp, rateLimiter } from '../lib/net';
 import { traced } from '../services/trace';
 import { artistMatches, titleMatches } from '../lib/normalize';
 
@@ -54,6 +54,7 @@ export interface DzAlbum {
 interface DzList<T> {
   data?: T[];
   total?: number;
+  next?: string;
   error?: { message: string };
 }
 
@@ -201,9 +202,42 @@ export async function searchPlaylistsRich(
   return { items: list, total };
 }
 
-export async function playlistTracks(id: number, max = 200): Promise<DzTrack[]> {
-  const r = await call<DzList<DzTrack>>(`/playlist/${id}/tracks?limit=${max}`);
-  return (r.data ?? []).filter(isValidTrack);
+const PLAYLIST_TRACKS_PAGE_SIZE = 200;
+
+export async function playlistTracks(
+  id: number,
+  max: number = Infinity,
+  opts?: { signal?: AbortSignal; onPage?: (loaded: number, total?: number) => void },
+): Promise<DzTrack[]> {
+  const out: DzTrack[] = [];
+  const seen = new Set<number>();
+  let index = 0;
+
+  while (out.length < max) {
+    checkAbort(opts?.signal);
+    const remaining = Number.isFinite(max) ? max - out.length : PLAYLIST_TRACKS_PAGE_SIZE;
+    const pageLimit = Math.max(1, Math.min(PLAYLIST_TRACKS_PAGE_SIZE, remaining));
+    const query = index > 0 ? `limit=${pageLimit}&index=${index}` : `limit=${pageLimit}`;
+    const r = await call<DzList<DzTrack>>(`/playlist/${id}/tracks?${query}`);
+    const raw = r.data ?? [];
+    if (!raw.length) break;
+
+    for (const item of raw) {
+      if (!isValidTrack(item) || seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push(item);
+      if (out.length >= max) break;
+    }
+
+    index += raw.length;
+    opts?.onPage?.(out.length, typeof r.total === 'number' ? r.total : undefined);
+
+    if (out.length >= max) break;
+    if (typeof r.total === 'number' && index >= r.total) break;
+    if (!r.next && typeof r.total !== 'number') break;
+  }
+
+  return out;
 }
 
 export async function searchAlbums(query: string, max = 8): Promise<DzAlbum[]> {

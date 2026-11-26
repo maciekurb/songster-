@@ -78,7 +78,7 @@ export interface BuildLog {
   durationMs: number;
   outcome: 'ok' | 'error' | 'cancelled';
   error?: string;
-  options: { target: number; builtIn: boolean; source?: 'playlists' | 'topic' };
+  options: { target: number | null; builtIn: boolean; source?: 'playlists' | 'topic' };
   stats?: { candidates: number; kept: number; songs: number };
   events: import('../services/trace').TraceEvent[];
   droppedEvents?: number;

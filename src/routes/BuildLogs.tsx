@@ -247,7 +247,8 @@ function LogHeader({ log, openDeckLabel }: { log: BuildLog; openDeckLabel: strin
         {log.error ? ` (${log.error})` : ''}
       </div>
       <div className="text-zinc-400">
-        Target {log.options.target} songs{log.options.source ? ` · ${log.options.source}` : ''}
+        {log.options.target == null ? 'All songs' : `Target ${log.options.target} songs`}
+        {log.options.source ? ` · ${log.options.source}` : ''}
         {log.stats ? ` · ${log.stats.candidates} candidates → ${log.stats.songs} songs` : ''}
       </div>
       {log.categoryId && (
