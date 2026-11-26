@@ -3,7 +3,7 @@
  *
  * 1) Human-curated playlist merge (`importDeezerPlaylists`):
  *    Search/select 1+ Deezer playlists → balanced round-robin & multi-playlist consensus merge
- *    → original release years (local MusicBrainz database → Deezer fallback) → optional year filter → save.
+ *    → original release years (local MusicBrainz database → live MB API fallback → Deezer fallback) → optional year filter → save.
  *
  * 2) Topic search builder (`buildCategory`):
  *    1 plan       rule-based prompt parser (or built-in SearchPlan)
@@ -322,7 +322,7 @@ export function mergePlaylistTracks(
 
 /**
  * Import and merge 1 or more human-curated Deezer playlists into a verified Songster category.
- * Resolves original release years via local MusicBrainz database shards → Deezer fallback,
+ * Resolves original release years via local MusicBrainz database shards → live MB API fallback → Deezer fallback,
  * applies optional year range filtering after year resolution, and saves a full build trace.
  */
 export async function importDeezerPlaylists(
@@ -373,7 +373,7 @@ export async function importDeezerPlaylists(
         (opts.onePerArtist ? ' · max 1 per artist' : ''),
     );
 
-    tracer.setPhase('2 years', 'Original release years: local MusicBrainz database (songs + soundtracks) → Deezer fallback');
+    tracer.setPhase('2 years', 'Original release years: local MusicBrainz database (songs + soundtracks) → live MusicBrainz fallback → Deezer fallback');
     progress({ phase: 'years', done: 0, total: merged.length });
     const prepared = merged.map((m) => {
       const t = m.track;
@@ -382,6 +382,7 @@ export async function importDeezerPlaylists(
       const title = cleanTrackTitle(rawTitle);
       return { m, work, title };
     });
+    let busyLogged = false;
     const mbYears = await firstReleaseYears(
       prepared.map(({ m, work, title }) => ({
         artist: m.track.artist.name,
@@ -391,6 +392,11 @@ export async function importDeezerPlaylists(
       })),
       (done) => progress({ phase: 'years', done, total: merged.length }),
       opts.signal,
+      (remaining) => {
+        if (busyLogged) return;
+        busyLogged = true;
+        log(`MusicBrainz is busy; using Deezer release dates for ${remaining} songs (marked “year uncertain”).`);
+      },
     );
     checkAbort(opts.signal);
 

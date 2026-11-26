@@ -55,6 +55,17 @@ beforeAll(() => {
   vi.stubGlobal('fetch', async (url: string) => {
     const s = String(url);
     fetchedUrls.push(s);
+    if (s.startsWith('https://musicbrainz.org/ws/2/recording')) {
+      return new Response(
+        JSON.stringify({
+          recordings: [
+            { title: 'Indie Single', 'first-release-date': '2024-05-10', 'artist-credit': [{ name: 'Niche Band' }] },
+            { title: 'Indie Single', 'first-release-date': '2024-06-01', 'artist-credit': [{ name: 'Niche Band' }] },
+          ],
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      );
+    }
     const path = s.replace(/^.*mbdata\//, '');
     const body = FILES[path];
     return body
@@ -131,16 +142,24 @@ describe('local MusicBrainz database (v2 grouped hash shards)', () => {
     expect(c?.albums.map((a) => a.title)).toEqual(['Gothic', 'Gothic II', 'Risen']);
   });
 
-  it('never calls the live musicbrainz.org HTTP API even on cache misses', async () => {
-    const { firstReleaseYears, soundtrackTracklist, composerSoundtracks } = await import('../src/sources/musicbrainz');
-    const years = await firstReleaseYears([
+  it('resolves local hits without hitting musicbrainz.org, and falls back to live API only for missing tracks', async () => {
+    const { firstReleaseYears } = await import('../src/sources/musicbrainz');
+    // All local hits → zero live MusicBrainz API calls.
+    const localOnly = await firstReleaseYears([
       { artist: 'Michael Jackson', title: 'Billie Jean' },
-      { artist: 'Unknown Artist', title: 'Missing Song' },
       { artist: 'Kai Rosenkranz', title: 'The Old Camp', work: 'Gothic' },
     ]);
-    expect(years).toEqual([1982, null, 2001]);
-    expect(await soundtrackTracklist('Totally Missing Game', ['Unknown Composer'])).toBeNull();
-    expect(await composerSoundtracks('Unknown Composer')).toBeNull();
+    expect(localOnly).toEqual([1982, 2001]);
     expect(fetchedUrls.some((u) => u.includes('musicbrainz.org'))).toBe(false);
+
+    // Track missing from local shards → falls back to live MusicBrainz API.
+    const mixed = await firstReleaseYears([
+      { artist: 'Michael Jackson', title: 'Beat It' },
+      { artist: 'Niche Band', title: 'Indie Single' },
+    ]);
+    expect(mixed).toEqual([1982, 2024]);
+    const apiCalls = fetchedUrls.filter((u) => u.includes('musicbrainz.org'));
+    expect(apiCalls).toHaveLength(1);
+    expect(apiCalls[0]).toContain('Indie%20Single');
   });
 });
