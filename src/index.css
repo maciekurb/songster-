@@ -175,7 +175,7 @@ input[type="range"]::-moz-range-thumb {
 .eq-bar-4 { animation-duration: 0.88s; animation-delay: 0.08s; }
 .eq-bar-5 { animation-duration: 0.76s; animation-delay: 0.22s; }
 
-/* Subtle entrance animations */
+/* Subtle entrance animations (end with transform: none so fixed/sticky descendants are never trapped) */
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -183,7 +183,7 @@ input[type="range"]::-moz-range-thumb {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 .animate-fade-up {
@@ -197,7 +197,7 @@ input[type="range"]::-moz-range-thumb {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 .animate-sheet-up {

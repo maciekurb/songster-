@@ -396,4 +396,65 @@ describe('UI/UX regression suite (mobile viewport)', () => {
       await page.context().close();
     }
   });
+
+  it('11. Deck settings sheet opens right inside the current viewport at any scroll position (not trapped at bottom of tall page)', async () => {
+    const page = await openApp('/categories/new', MOBILE_VIEWPORT, 2);
+    try {
+      await page.route(/api\.deezer\.com\/playlist\/12345/, async (route) => {
+        const url = new URL(route.request().url());
+        const cb = url.searchParams.get('callback');
+        const payload = JSON.stringify({
+          id: 12345,
+          title: '90s Party Classics',
+          nb_tracks: 42,
+          fans: 1200,
+          user: { name: 'Curator' },
+        });
+        await route.fulfill({
+          status: 200,
+          contentType: cb ? 'application/javascript' : 'application/json',
+          body: cb ? `${cb}(${payload});` : payload,
+        });
+      });
+
+      const searchInput = page.locator('input[placeholder*="Anime"], input[placeholder*="Polskie"]').first();
+      await searchInput.fill('https://www.deezer.com/playlist/12345');
+      await page.getByRole('button', { name: /^Search$/i }).click();
+
+      const headerAction = page.locator('header').getByRole('button', { name: /Merge mix|Mix|Configure/i });
+      await headerAction.waitFor({ state: 'visible' });
+
+      // Simulate a tall search results page (2400px tall) scrolled partway down
+      await page.evaluate(() => {
+        const spacer = document.createElement('div');
+        spacer.style.height = '2200px';
+        document.querySelector('main > div')?.appendChild(spacer);
+        window.scrollTo(0, 600);
+      });
+
+      await headerAction.click();
+
+      const sheetMetrics = await page.evaluate(async () => {
+        const dialog = document.querySelector('[role="dialog"]');
+        const panel = dialog?.firstElementChild as HTMLElement | null;
+        if (panel) {
+          await Promise.all(panel.getAnimations().map((a) => a.finished.catch(() => {})));
+        }
+        const rect = panel?.getBoundingClientRect();
+        return {
+          innerHeight: window.innerHeight,
+          top: rect?.top ?? -1,
+          bottom: rect?.bottom ?? 9999,
+          height: rect?.height ?? 0,
+        };
+      });
+
+      // The Deck settings panel MUST sit inside the current visible viewport (0..innerHeight)
+      expect(sheetMetrics.height).toBeGreaterThan(100);
+      expect(sheetMetrics.top).toBeGreaterThanOrEqual(0);
+      expect(sheetMetrics.bottom).toBeLessThanOrEqual(sheetMetrics.innerHeight + 2);
+    } finally {
+      await page.context().close();
+    }
+  });
 });
