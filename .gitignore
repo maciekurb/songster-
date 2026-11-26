@@ -4,7 +4,7 @@ dev-dist
 *.local
 .DS_Store
 test-output
-data/
+/data/
 public/mbdata/
 public/imdb/
 public/steam/
