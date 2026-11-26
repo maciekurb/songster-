@@ -268,7 +268,7 @@ describe('UI/UX regression suite (mobile viewport)', () => {
     }
   });
 
-  it('7. Top bar is a full-width fixed opaque header with safe-area sentinel (prevents iOS 26 Dynamic Island top blur)', async () => {
+  it('7. Top bar is a full-width fixed opaque header without viewport-fit=cover (prevents iOS 26 Dynamic Island top blur)', async () => {
     const page = await openApp('/', MOBILE_VIEWPORT, 4);
     try {
       const headerInfo = await page.evaluate(() => {
@@ -276,10 +276,8 @@ describe('UI/UX regression suite (mobile viewport)', () => {
         const hs = header ? getComputedStyle(header) : null;
         const bs = getComputedStyle(document.body);
         const rect = header?.getBoundingClientRect();
+        const vp = document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '';
         const statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute('content') ?? '';
-        const sentinel = document.querySelector('.ios-top-edge');
-        const ss = sentinel ? getComputedStyle(sentinel) : null;
-        const sr = sentinel?.getBoundingClientRect();
         return {
           position: hs?.position ?? '',
           top: rect?.top ?? -1,
@@ -290,11 +288,8 @@ describe('UI/UX regression suite (mobile viewport)', () => {
           webkitBackdropFilter: hs?.getPropertyValue('-webkit-backdrop-filter') ?? '',
           backgroundColor: hs?.backgroundColor ?? '',
           bodyPaddingTop: bs.paddingTop,
+          vp,
           statusMeta,
-          sentinelPos: ss?.position ?? '',
-          sentinelBg: ss?.backgroundColor ?? '',
-          sentinelTop: sr?.top ?? -1,
-          sentinelWidth: sr?.width ?? 0,
         };
       });
 
@@ -306,11 +301,8 @@ describe('UI/UX regression suite (mobile viewport)', () => {
       expect(headerInfo.backdropFilter).toBe('none');
       expect(headerInfo.webkitBackdropFilter === '' || headerInfo.webkitBackdropFilter === 'none').toBe(true);
       expect(headerInfo.backgroundColor).toBe('rgb(7, 7, 13)');
-      expect(headerInfo.statusMeta).not.toBe('black-translucent');
-      expect(headerInfo.sentinelPos).toBe('fixed');
-      expect(headerInfo.sentinelBg).toBe('rgb(7, 7, 13)');
-      expect(headerInfo.sentinelTop).toBe(0);
-      expect(headerInfo.sentinelWidth).toBe(headerInfo.innerWidth);
+      expect(headerInfo.vp).not.toMatch(/viewport-fit\s*=\s*cover/i);
+      expect(headerInfo.statusMeta).toBe('black');
     } finally {
       await page.context().close();
     }

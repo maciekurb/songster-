@@ -25,7 +25,7 @@ export function LangPill() {
 export function BrandHeader({ actions, wide = false }: { actions?: ReactNode; wide?: boolean }) {
   const { t } = useI18n();
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-ink pt-[env(safe-area-inset-top)] transform-gpu">
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-ink">
       <div className={`mx-auto flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>
         <Link to="/" className="group flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] ring-1 ring-white/[0.08]">
@@ -111,7 +111,7 @@ export function Page({
       {brandHeader ? (
         <BrandHeader actions={actions} wide={wide} />
       ) : (
-        <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-ink pt-[env(safe-area-inset-top)] transform-gpu">
+        <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-ink">
           <div className={`mx-auto flex items-center gap-2.5 px-4 py-2.5 sm:px-5 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>
             {back !== null && (
               <button
@@ -135,10 +135,10 @@ export function Page({
       <div
         className={`relative z-10 mx-auto flex flex-col px-4 ${
           lockViewport
-            ? 'h-full pt-[calc(3.85rem+env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            ? 'h-full pt-[3.85rem] pb-3'
             : hideNav
-              ? 'min-h-dvh pt-[calc(4.35rem+env(safe-area-inset-top))] pb-10'
-              : 'min-h-dvh pt-[calc(4.35rem+env(safe-area-inset-top))] pb-24'
+              ? 'min-h-dvh pt-[4.35rem] pb-10'
+              : 'min-h-dvh pt-[4.35rem] pb-24'
         } ${wide ? 'max-w-5xl' : 'max-w-xl'}`}
       >
         <main className={`flex flex-1 flex-col ${lockViewport ? 'min-h-0' : ''}`}>{children}</main>

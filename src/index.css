@@ -36,20 +36,7 @@ body {
 
 body {
   background-image: none;
-  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
-}
-
-/* Dedicated opaque fixed sentinel at top:0 so iOS 26 WebKit suppresses its progressive top-edge blur */
-.ios-top-edge {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: max(env(safe-area-inset-top), 6px);
-  background-color: var(--color-ink);
-  z-index: 60;
-  pointer-events: none;
-  transform: translateZ(0);
+  padding: 0;
 }
 
 .font-display {
