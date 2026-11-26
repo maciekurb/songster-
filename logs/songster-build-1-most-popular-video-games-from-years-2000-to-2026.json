@@ -1,0 +1,3817 @@
+{
+ "categoryId": "e52c9a5f-d1a2-443d-a8aa-c7de863132a4",
+ "categoryName": "most popular video games from years 2000 to 2026",
+ "prompt": "most popular video games from years 2000 to 2026",
+ "createdAt": 1795536976275,
+ "durationMs": 113050,
+ "outcome": "ok",
+ "options": {
+  "target": 100,
+  "useModel": true,
+  "usedModel": true,
+  "builtIn": false
+ },
+ "stats": {
+  "candidates": 8,
+  "kept": 8,
+  "songs": 8
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": 0,
+   "phase": "start",
+   "kind": "decision",
+   "name": "build request",
+   "source": "app",
+   "input": {
+    "prompt": "most popular video games from years 2000 to 2026",
+    "name": "most popular video games from years 2000 to 2026",
+    "target": 100,
+    "useModel": true,
+    "builtIn": false
+   }
+  },
+  {
+   "id": 2,
+   "t": 5,
+   "phase": "start",
+   "kind": "decision",
+   "name": "settings",
+   "source": "app",
+   "input": {
+    "modelEnabled": true,
+    "modelVariant": "mobile",
+    "wikiLang": "en",
+    "searxng": false,
+    "youtubeKey": true
+   }
+  },
+  {
+   "id": 3,
+   "t": 5,
+   "phase": "model",
+   "kind": "phase",
+   "name": "model",
+   "source": "app"
+  },
+  {
+   "id": 4,
+   "t": 6,
+   "phase": "model",
+   "kind": "call",
+   "name": "load model",
+   "source": "gemma",
+   "input": {
+    "variant": "mobile",
+    "model": "onnx-community/gemma-4-E2B-it-qat-mobile-ONNX",
+    "dtype": "q2f16"
+   },
+   "output": "ready",
+   "status": "empty",
+   "dur": 5517
+  },
+  {
+   "id": 5,
+   "t": 5523,
+   "phase": "model",
+   "kind": "log",
+   "name": "On-device model ready",
+   "source": "app"
+  },
+  {
+   "id": 6,
+   "t": 5523,
+   "phase": "plan",
+   "kind": "phase",
+   "name": "plan",
+   "source": "app"
+  },
+  {
+   "id": 7,
+   "t": 5524,
+   "phase": "plan",
+   "kind": "decision",
+   "name": "plan from rules",
+   "source": "rules",
+   "input": {
+    "prompt": "most popular video games from years 2000 to 2026"
+   },
+   "output": {
+    "kind": "works",
+    "queries": [
+     "most popular video games from years 2000 to 2026",
+     "list of most popular video games from years 2000 to 2026",
+     "list of most video games"
+    ],
+    "yearTo": 2000,
+    "yearFrom": 2000,
+    "workType": "video game",
+    "genre": "most"
+   }
+  },
+  {
+   "id": 8,
+   "t": 5524,
+   "phase": "plan",
+   "kind": "log",
+   "name": "Planning searches with the on-device model…",
+   "source": "app"
+  },
+  {
+   "id": 9,
+   "t": 5525,
+   "phase": "plan",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 300,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\n\nDecide what to search for. If the category is about films, video games or TV series, kind is \"works\" (we will use their soundtracks). Otherwise kind is \"songs\".\nReturn JSON with keys:\n- kind: \"songs\" or \"works\"\n- workType: \"film\", \"video game\", \"tv series\" or null\n- genre: English genre in a few words (e.g. \"science fiction\", \"role-playing\", \"rock\") or null\n- franchise: name of one specific series or franchise if the category is about it (e.g. \"Gothic\", \"Star Wars\", \"The Witcher\"), else null\n- country: English country name or null\n- yearFrom, yearTo: numbers or null\n- pcOnly: true if only PC games\n- queries: 3 English Wikipedia search queries that find list articles\n\nExample for \"RPG PC games\":\n{\"kind\":\"works\",\"workType\":\"video game\",\"genre\":\"role-playing\",\"franchise\":null,\"country\":null,\"yearFrom\":null,\"yearTo\":null,\"pcOnly\":true,\"queries\":[\"list of role-playing video games\",\"best PC role-playing games\",\"role-playing video game soundtrack\"]}\n\nExample for \"80's songs\":\n{\"kind\":\"songs\",\"workType\":null,\"genre\":null,\"franchise\":null,\"country\":null,\"yearFrom\":1980,\"yearTo\":1989,\"pcOnly\":false,\"queries\":[\"Billboard Year-End Hot 100 1980s\",\"best-selling singles 1980s\",\"list of 1980s hit songs\"]}"
+    ]
+   },
+   "output": "```json\n{\n  \"kind\": \"works\",\n  \"workType\": \"video game\",\n  \"genre\": \"action-adventure\",\n  \"franchise\": \"Grand Theft Auto series\",\n  \"country\": \"USA\",\n  \"yearFrom\": 2000,\n  \"yearTo\": 2026,\n  \"pcOnly\": false,\n  \"queries\": [\n    \"most popular video games 2000s\",\n    \"best video games 2000s\",\n    \"popular video games 2000s\"\n  ]\n}\n```",
+   "status": "ok",
+   "dur": 7175
+  },
+  {
+   "id": 10,
+   "t": 12700,
+   "phase": "plan",
+   "kind": "decision",
+   "name": "plan merged (rules + Gemma)",
+   "source": "gemma",
+   "input": {
+    "modelPlan": {
+     "kind": "works",
+     "workType": "video game",
+     "genre": "action-adventure",
+     "franchise": "Grand Theft Auto series",
+     "country": "USA",
+     "yearFrom": 2000,
+     "yearTo": 2026,
+     "pcOnly": false,
+     "queries": [
+      "most popular video games 2000s",
+      "best video games 2000s",
+      "popular video games 2000s"
+     ]
+    }
+   },
+   "output": {
+    "plan": {
+     "kind": "works",
+     "workType": "video game",
+     "genre": "most",
+     "yearFrom": 2000,
+     "yearTo": 2000,
+     "pcOnly": false,
+     "queries": [
+      "most popular video games from years 2000 to 2026",
+      "list of most popular video games from years 2000 to 2026",
+      "list of most video games",
+      "most popular video games 2000s"
+     ]
+    },
+    "droppedOrOverridden": [
+     "genre: \"action-adventure\" → \"most\" (rules win)",
+     "franchise: \"Grand Theft Auto series\" → null (not in the prompt)",
+     "country: \"USA\" → null (not in the prompt)",
+     "yearTo: 2026 → 2000 (rules win)"
+    ]
+   }
+  },
+  {
+   "id": 11,
+   "t": 12700,
+   "phase": "plan",
+   "kind": "log",
+   "name": "Plan → video game soundtracks, genre: most, years: 2000–2000",
+   "source": "app"
+  },
+  {
+   "id": 12,
+   "t": 12700,
+   "phase": "search",
+   "kind": "phase",
+   "name": "search",
+   "source": "app",
+   "note": "Wikipedia (and SearXNG if set) for list articles; pages are read for song tables"
+  },
+  {
+   "id": 13,
+   "t": 12700,
+   "phase": "search",
+   "kind": "call",
+   "name": "search",
+   "source": "wikipedia",
+   "input": {
+    "query": "most popular video games from years 2000 to 2026",
+    "lang": "en",
+    "max": 5
+   },
+   "output": [
+    "2026 in video games",
+    "List of best-selling video games",
+    "Grand Theft Auto VI",
+    "The Legend of Zelda: Ocarina of Time",
+    "History of video games"
+   ],
+   "status": "ok",
+   "dur": 898
+  },
+  {
+   "id": 14,
+   "t": 13598,
+   "phase": "search",
+   "kind": "log",
+   "name": "Wikipedia “most popular video games from years 2000 to 2026”: 2026 in video games, List of best-selling video games, Grand Theft Auto VI",
+   "source": "app"
+  },
+  {
+   "id": 15,
+   "t": 13598,
+   "phase": "search",
+   "kind": "call",
+   "name": "search",
+   "source": "wikipedia",
+   "input": {
+    "query": "list of most popular video games from years 2000 to 2026",
+    "lang": "en",
+    "max": 5
+   },
+   "output": [
+    "2026 in video games",
+    "List of banned video games by country",
+    "List of best-selling video games",
+    "The Legend of Zelda: Ocarina of Time",
+    "List of video game genres"
+   ],
+   "status": "ok",
+   "dur": 719
+  },
+  {
+   "id": 16,
+   "t": 14318,
+   "phase": "search",
+   "kind": "log",
+   "name": "Wikipedia “list of most popular video games from years 2000 to 2026”: 2026 in video games, List of banned video games by country, List of best-selling video games",
+   "source": "app"
+  },
+  {
+   "id": 17,
+   "t": 14318,
+   "phase": "search",
+   "kind": "call",
+   "name": "search",
+   "source": "wikipedia",
+   "input": {
+    "query": "list of most video games",
+    "lang": "en",
+    "max": 5
+   },
+   "output": [
+    "List of most expensive video games to develop",
+    "List of video games listed among the best",
+    "List of best-selling video games",
+    "List of banned video games by country",
+    "List of video games by Midway Games"
+   ],
+   "status": "ok",
+   "dur": 1
+  },
+  {
+   "id": 18,
+   "t": 14319,
+   "phase": "search",
+   "kind": "log",
+   "name": "Wikipedia “list of most video games”: List of most expensive video games to develop, List of video games listed among the best, List of best-selling video games",
+   "source": "app"
+  },
+  {
+   "id": 19,
+   "t": 14319,
+   "phase": "search",
+   "kind": "call",
+   "name": "read page (HTML + tables)",
+   "source": "wikipedia",
+   "input": {
+    "title": "List of best-selling video games",
+    "lang": "en"
+   },
+   "output": {
+    "title": "List of best-selling video games",
+    "chars": 8149,
+    "tables": 1
+   },
+   "status": "ok",
+   "dur": 6
+  },
+  {
+   "id": 20,
+   "t": 14325,
+   "phase": "search",
+   "kind": "call",
+   "name": "read page (HTML + tables)",
+   "source": "wikipedia",
+   "input": {
+    "title": "2026 in video games",
+    "lang": "en"
+   },
+   "output": {
+    "title": "2026 in video games",
+    "chars": 23449,
+    "tables": 7
+   },
+   "status": "ok",
+   "dur": 13
+  },
+  {
+   "id": 21,
+   "t": 14338,
+   "phase": "search",
+   "kind": "call",
+   "name": "read page (HTML + tables)",
+   "source": "wikipedia",
+   "input": {
+    "title": "List of banned video games by country",
+    "lang": "en"
+   },
+   "output": {
+    "title": "List of banned video games by country",
+    "chars": 50451,
+    "tables": 12
+   },
+   "status": "ok",
+   "dur": 2379
+  },
+  {
+   "id": 22,
+   "t": 16717,
+   "phase": "search",
+   "kind": "call",
+   "name": "read page (HTML + tables)",
+   "source": "wikipedia",
+   "input": {
+    "title": "List of most expensive video games to develop",
+    "lang": "en"
+   },
+   "output": {
+    "title": "List of most expensive video games to develop",
+    "chars": 5844,
+    "tables": 4
+   },
+   "status": "ok",
+   "dur": 6
+  },
+  {
+   "id": 23,
+   "t": 16723,
+   "phase": "search",
+   "kind": "call",
+   "name": "read page (HTML + tables)",
+   "source": "wikipedia",
+   "input": {
+    "title": "List of video games listed among the best",
+    "lang": "en"
+   },
+   "output": {
+    "title": "List of video games listed among the best",
+    "chars": 30376,
+    "tables": 1
+   },
+   "status": "ok",
+   "dur": 60
+  },
+  {
+   "id": 24,
+   "t": 16783,
+   "phase": "search",
+   "kind": "log",
+   "name": "Read 5 Wikipedia pages",
+   "source": "app"
+  },
+  {
+   "id": 25,
+   "t": 16784,
+   "phase": "works",
+   "kind": "phase",
+   "name": "works",
+   "source": "app",
+   "note": "Which films / games / series belong: series → developer → genre/years on Wikidata, (AI) page text"
+  },
+  {
+   "id": 26,
+   "t": 16784,
+   "phase": "works",
+   "kind": "call",
+   "name": "find entity",
+   "source": "wikidata",
+   "input": {
+    "label": "most video game"
+   },
+   "output": null,
+   "status": "empty",
+   "dur": 2
+  },
+  {
+   "id": 27,
+   "t": 16786,
+   "phase": "works",
+   "kind": "call",
+   "name": "find entity",
+   "source": "wikidata",
+   "input": {
+    "label": "most"
+   },
+   "output": {
+    "id": "Q146363",
+    "label": "Most",
+    "description": "statutory city in Ústí nad Labem Region, Czech Republic"
+   },
+   "status": "ok",
+   "dur": 2
+  },
+  {
+   "id": 28,
+   "t": 16789,
+   "phase": "works",
+   "kind": "call",
+   "name": "find series / franchise",
+   "source": "wikidata",
+   "input": {
+    "name": "most",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": null,
+   "status": "empty",
+   "dur": 0
+  },
+  {
+   "id": 29,
+   "t": 16789,
+   "phase": "works",
+   "kind": "log",
+   "name": "No Wikidata genre or series found for “most”",
+   "source": "app"
+  },
+  {
+   "id": 30,
+   "t": 16789,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nThis is a list of the best-selling video games worldwide, ranked up to 50th place by reported software unit sales. Reliable sources are split as to whether the title of best-selling video game should belong to Tetris, a 1988 multi-platform puzzle video game created by Alexey Pajitnov, or to Minecraft, a 2011 multi-platform sandbox game created by Markus Persson and developed by Mojang Studios. Some sources consider Tetris to be the best-selling video game by combining the sales of all of its different versions, totaling 520 million as of 2022, while others consider the best-selling video game to be Minecraft, which has sold over 425 million copies as of 2026, rejecting the aggregation of each Tetris release. The closest competitor to either is Grand Theft Auto V, which has sold 235 million copies. The best-selling single-platform game is Wii Sports, with nearly 83 million sales for the Wii console.\n## Contents\n1 Criteria\n2 List of best-selling games\n3 See also\n4 Notes\n5 References\n## Criteria\nThe 1998 game Snake is estimated to have shipped on over 400 million devices, but is not listed as it was preinstalled and freely accessible on Nokia mobile phones.\nFor this list, standard re-releases, remasters and enhanced versions of games… (3226 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"Tetris\",\n  \"Minecraft\"\n]\n```",
+   "status": "ok",
+   "dur": 2416
+  },
+  {
+   "id": 31,
+   "t": 19205,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 2 video games in “List of best-selling video games”",
+   "source": "app"
+  },
+  {
+   "id": 32,
+   "t": 19205,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nMinecraft | 425 | Minecraft | Multi-platform | 2011 | Mojang Studios | Mojang Studios\n3 | Grand Theft Auto V | 235 | Grand Theft Auto | Multi-platform | 2013 | Rockstar North | Rockstar Games\n4 | Red Dead Redemption 2 | 89 | Red Dead | Multi-platform | 2018 | Rockstar Games | Rockstar Games\n5 | Wii Sports | 82.9 | Wii | Wii | 2006 | Nintendo EAD | Nintendo\n6 | Mario Kart 8 / Deluxe | 80.46 | Mario Kart | Wii U / Switch | 2014 | Nintendo EAD / Nintendo EPD (Deluxe) | Nintendo\n7 | PUBG: Battlegrounds | 75 | PUBG Universe | Multi-platform | 2017 | PUBG Studios | Krafton\n8 | Terraria | 70 | None | Multi-platform | 2011 | Re-Logic | Re-Logic / 505 Games\n9 | The Elder Scrolls V: Skyrim | 65 | The Elder Scrolls | Multi-platform | 2011 | Bethesda Game Studios | Bethesda Softworks\nThe Witcher 3: Wild Hunt | 65 | The Witcher | Multi-platform | 2015 | CD Projekt Red | CD Projekt\n11 | Super Mario Bros. | 58 | Super Mario | Multi-platform | 1985 | Nintendo R&D4 | Nintendo\nHuman: Fall Flat | 58 | None | Multi-platform | 2016 | No Brakes Games | Curve Digital\n13 | Animal Crossing: New Horizons | 50.63 | Animal Crossing | Nintendo Switch | 2020 | Nintendo EPD | Nintendo\n14 | The Sims | 50 | The Sims | Multi-platform | 2000 | Maxis | Electronic Ar… (3251 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"Minecraft\",\n  \"Grand Theft Auto V\",\n  \"Red Dead Redemption 2\",\n  \"Wii Sports\",\n  \"Mario Kart 8\",\n  \"PUBG\",\n  \"The Elder Scrolls V: Skyrim\",\n  \"The Witcher 3\",\n  \"Super Mario Odyssey\",\n  \"Animal Crossing: New Horizons\",\n  \"The Sims\",\n  \"Overwatch\",\n  \"Pokémon Red/Blue/Yellow\",\n  \"Call of Duty: Black Ops III\",\n  \"Call of Duty: Modern Warfare\",\n  \"Sonic the Hedgehog\",\n  \"Payday 2\",\n  \"Cyberpunk 2077\"\n]\n```",
+   "status": "ok",
+   "dur": 7789
+  },
+  {
+   "id": 33,
+   "t": 26995,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 18 video games in “List of best-selling video games”",
+   "source": "app"
+  },
+  {
+   "id": 34,
+   "t": 26995,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nIn the video game industry, 2026 continues trends resulting from the large-scale layoffs from previous years, as well as impacts on hardware and consoles due to limitations on computer memory availability. These impacts are expected to delay releases of new console hardware, and have pushed on AAA developers to consider optimizing games for less powerful hardware.\nMajor corporate changes include Microsoft significantly restructuring their Xbox division, trimming several studios to focus on core intellectual properties for Xbox and Windows, as well as Sony Interactive Entertainment backing away from physical media and cross platform releases for its first-party single-player games. A consortium including the Saudi Arabia Public Investment Fund wholly acquired Electronic Arts, leading to additional studio closures and job cuts. Paramount Skydance merged with Warner Bros. Discovery, merging and reducing staffing of their combined games divisions.\nThe year also saw the release of Grand Theft Auto VI in November, thirteen years after the previous entry, earning US$3.79 billion in day-one sales. Many high profile games shifted release dates to earlier in the year or into 2027 to avoid competing with GTA VI. The year also saw significant… (3197 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"Grand Theft Auto VI\",\n  \"The Legend of Zelda: Ocarina of Time\",\n  \"The Witcher 3: Wild Hunt - Remastered\"\n]\n```",
+   "status": "ok",
+   "dur": 3598
+  },
+  {
+   "id": 35,
+   "t": 30593,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 3 video games in “2026 in video games”",
+   "source": "app"
+  },
+  {
+   "id": 36,
+   "t": 30593,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nCategory | 44th Golden Joystick AwardsNovember 11, 2026 | The Game Awards 2026December 10, 2026 | 30th Annual D.I.C.E. AwardsFebruary 18, 2027 | 27th Annual Game Developers Choice AwardsMarch 2, 2027 | 23rd British Academy Games AwardsApril, 2027\nGame of the Year | Resident Evil Requiem\nIndependent / Debut | Indie | Meccha Chameleon,Valheim\nDebut\nMobile | —N/a | —N/a\nVR / AR\nArtistic Achievement | Animation | Control Resonant\nArt Direction\nAudio | Music | Dispatch\nSound Design | Onimusha: Way of the Sword\nCharacter or Performance | Leading Role | Angela Sant'Albano as Grace Ashcroft Resident Evil Requiem | —N/a\nSupporting Role | Grace Saif as DianaPragmata\nGame Designor Direction | Game Design | —N/a\nGame Direction\nNarrative | Dispatch\nTechnical Achievement | —N/a\nMultiplayer / Online | Meccha Chameleon | —N/a\nAction | —N/a | —N/a\nAdventure\nFamily | —N/a\nFighting | —N/a\nRole-Playing\nSports / Racing | Sports\nRacing\nStrategy / Simulation\nSocial Impact | —N/a\nSpecial Award | Game Changer | Hall of Fame | Legend Award | Lifetime Achievement | BAFTA Fellowship\nShinji Mikami | Shigeru Miyamoto\n## Major events\nMonth | Day(s) | Event\nJanuary | 13 | Meta announced the closure of the studios Armature Studio, Sanzaru Games, and Twisted Pixel… (3182 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"Resident Evil Requiem\"\n]\n```",
+   "status": "ok",
+   "dur": 2515
+  },
+  {
+   "id": 37,
+   "t": 33108,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 1 video games in “2026 in video games”",
+   "source": "app"
+  },
+  {
+   "id": 38,
+   "t": 33108,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nThis is a list of video games that have been censored or banned by governments of various states in the world. Governments that have banned video games have been criticized for a correlated increase in digital piracy, limiting business opportunities and violating rights.\n## Contents\n1 Afghanistan\n2 Albania\n3 Argentina\n4 Australia\n5 Belgium\n6 Brazil\n7 China\n8 Cuba\n9 Germany 9.1 List of games confiscated by court in Germany 9.2 List of games added to the Liste B by the Federal Agency for Child and Youth Protection in the Media in Germany\n9.1 List of games confiscated by court in Germany\n9.2 List of games added to the Liste B by the Federal Agency for Child and Youth Protection in the Media in Germany\n10 Greece\n11 India\n12 Indonesia\n13 Iran\n14 Iraq\n15 Republic of Ireland\n16 Italy\n17 Japan\n18 Malaysia\n19 Mexico\n20 Nepal\n21 New Zealand\n22 Oman\n23 Pakistan\n24 Philippines\n25 Qatar\n26 Russia\n27 Saudi Arabia\n28 Singapore\n29 South Korea\n30 Tajikistan\n31 Thailand\n32 United Arab Emirates\n33 United Kingdom\n34 United States\n35 Ukraine\n36 Uzbekistan\n37 See also\n38 References\n## Afghanistan\nDuring the first reign of the Islamic Emirate government in Afghanistan (1996–2001), Western technology and art was prohibited and this included video games. … (2738 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"PlayerUnknown's Battlegrounds\"\n]\n```",
+   "status": "ok",
+   "dur": 2112
+  },
+  {
+   "id": 39,
+   "t": 35220,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 1 video games in “List of banned video games by country”",
+   "source": "app"
+  },
+  {
+   "id": 40,
+   "t": 35220,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nUntil 2011, video games in Australia could only be rated up to MA15+. At the time, the R18+ classification rating could be given to films, but a video game with content deemed fitting for the R18+ rating would be classed as 'Refused Classification' due to an appropriate classification not being available for the medium. In July and August 2011, all Australian state Attorneys-General agreed to instate an R18+ rating for video games, which would be available by the end of 2011. Many games previously refused classification would now fit into the R18+ rating and, if the publisher chose to pay the reclassification fee, would theoretically be able to sell their game in Australia. The date was later changed to allow the rating to be introduced at the beginning of 2013.\nDue to the licensing of the International Age Rating Coalition software for developers to rate their own game, several hundred games have been banned from various app stores as of 2015.\n## Belgium\nIn Belgium, games such as Phantasy Star Online 2, FIFA 17, Gears of War 4, Mario Kart Tour, Call of Duty: Mobile and others have been banned due to the usage of loot boxes (which constitute gambling under the country's existing laws) and their equivalents. More are expected to be… (2946 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"Phantasy Star Online 2\",\n  \"FIFA 17\",\n  \"Gears of War 4\",\n  \"Mario Kart Tour\",\n  \"Call of Duty: Mobile\"\n]\n```",
+   "status": "ok",
+   "dur": 3310
+  },
+  {
+   "id": 41,
+   "t": 38530,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 5 video games in “List of banned video games by country”",
+   "source": "app"
+  },
+  {
+   "id": 42,
+   "t": 38530,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nThe following is a list of the most expensive video games ever developed, with a minimum total cost of US$50 million and sorted by the total cost adjusted for inflation. Most game budgets are not disclosed, so this list is not indicative of industry trends.\n## Contents\n1 Lists 1.1 Official figures 1.1.1 Cancelled games 1.2 Unofficial figures 1.2.1 Analyst estimations 1.2.2 Press estimations\n1.1 Official figures 1.1.1 Cancelled games\n1.1.1 Cancelled games\n1.2 Unofficial figures 1.2.1 Analyst estimations 1.2.2 Press estimations\n1.2.1 Analyst estimations\n1.2.2 Press estimations\n2 See also\n3 Notes\n4 References\n## Lists\n– Indicates ongoing costs of development post-release\n## Official figures\nName | Year | Costs (million US$) | Ref.\nDevelopment | Marketing | Total | Total (2025 inflation)\nStar Citizen and Squadron 42 | TBA | 760.7+ | 193.8+ | 954.6+ | 1,120+\nMonopoly Go! | 2023 | 1,000 | 1,000 | 1,026\nGenshin Impact | 2020 | 900+ | 998+\nCall of Duty: Black Ops Cold War | 2020 | 700 | 871\nCall of Duty: Modern Warfare | 2019 | 640 | 806\nCall of Duty: Black Ops III | 2015 | 450 | 611\nCyberpunk 2077 | 2020 | 174 | 142 | 441.9 | 526\n2023 | 103.6 | 21.6\nGears of War: E-Day | 2026 | 500+ | 500+ | 500+\nBattlefield 6 | 2025 | 400+ | 400\nMarvel'… (3203 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"Star Citizen\",\n  \"Call of Duty: Modern Warfare\",\n  \"Call of Duty: Modern Warfare\",\n  \"Call of Duty: Black Ops III\",\n  \"Cyberpunk 2077\",\n  \"Genshin Impact\",\n  \"The Witcher 3\",\n  \"The Last of Us Part II\",\n  \"Horizon Forbidden West\",\n  \"Halo 2\",\n  \"Destiny\",\n  \"The Callisto Protocol\",\n  \"The Witcher 3: Wild Hunt\",\n  \"Final Fantasy VIII\"\n]\n```",
+   "status": "ok",
+   "dur": 8220
+  },
+  {
+   "id": 43,
+   "t": 46750,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 14 video games in “List of most expensive video games to develop”",
+   "source": "app"
+  },
+  {
+   "id": 44,
+   "t": 46750,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nName | Year cancelled | Costs (million US$) | Ref.\nDevelopment | 2025 inflation\nTitan Project | 2007–2008 | 90 | 135\nWonder Woman | 2025 | 100+ | 100\nFable Legends | 2016 | 75 | 101\nThis Is Vegas | 2009–2010 | 40–50 | 59–74\nVolt | 2021 | 53 | 53\n## Unofficial figures\nName | Year | Analyst(s) | Costs (million US$) | Ref.\nDev | Marketing | Total | Total (2025 inflation)\nGrand Theft Auto V | 2013 | Sterne Agee | 137.5 | 69–109.3 | 206.5–246.8 | 285–341\nRed Dead Redemption 2 | 2018 | Wedbush Securities | 170 | 170 | 218\nHalo 5: Guardians | 2015 | 160 | 160 | 217\nMarvel's Avengers | 2020 | Astris Advisory | 170+ | 211+\nFinal Fantasy VII Remake | 2020 | Shibaura Institute of Technology | 144 | 144 | 179\nJefferies & Company | <140 | <140 | <174\nMax Payne 3 | 2012 | Sterne Agee | 105 | 105 | 147\nTomb Raider | 2013 | Billy Pidgeon | 100 | 138\nResident Evil 2 | 2019 | Jefferies & Company | <100 | <100 | <126\nHalo 3 | 2007 | Wedbush Securities | 30+ | 15–20 | 60+ | 93+\nAlan Wake 2 | 2023 | Inderes | 53.5 | 21.5 | 75 | 79\nARC Raiders | 2025 | Wedbush Securities | 75 | 75\nWarhammer Online: Age of Reckoning | 2008 | 50 | 50 | 75\nGrand Theft Auto IV | 2008 | 45 | 45 | 67\nThe following budgets have been estimated by press outlets without naming a… (3142 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"Grand Theft Auto V\",\n  \"Red Dead Redemption 2\",\n  \"Halo 3\",\n  \"Final Fantasy VII Remake\"\n]\n```",
+   "status": "ok",
+   "dur": 4966
+  },
+  {
+   "id": 45,
+   "t": 51717,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 4 video games in “List of most expensive video games to develop”",
+   "source": "app"
+  },
+  {
+   "id": 46,
+   "t": 51717,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nThe following video games have appeared on various publications' lists of \"best\" or \"greatest\" video games of all time. Each game is included on best-of lists from at least six different publications, assembled by editorial staff or expert panels and not limited in scope by era, genre, or platform. Some lists reflect a publication's differing set of values as to what makes a given game \"best\". For instance, Hardcore Gaming 101 aimed to give a broad overview of many different types of games across the medium's history in its 2015 list, while IGN based its 2021 list on how fun a game was at the present.\nLists of best video games of all time are commonly produced by outlets that cover video games; game scholars Mark Kretzschmar and Sara Raffel commented in 2023 that nearly all such websites will publish multiple \"Best Video Games Ever Made\" lists. This list's entries are compiled from over 100 different best-of lists, representing 61 unique publications.\n## Contents\n1 List\n2 Publications\n3 See also\n4 Notes\n5 References\n6 External links\n## List\nThere are currently 376 games in this list.\n1970\n1975\n1980\n1985\n1990\n1995\n2000\n2005\n2010\n2015\n2020\nYear | Game | Genre | Developer | Publisher | Original platform(s) | Ref.\n1971 | The Oregon Tr… (3243 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"The Oregon Trail\",\n  \"Pong\",\n  \"Combat\",\n  \"Zork\",\n  \"Space Invaders\",\n  \"Asteroids\",\n  \"Pac-Man\",\n  \"Centipede\",\n  \"Defender\",\n  \"Donkey Kong\",\n  \"Frogger\",\n  \"Galaga\",\n  \"Tempest\",\n  \"Wizardry: Proving Grounds of the Mad Overlord\"\n]\n```",
+   "status": "ok",
+   "dur": 6279
+  },
+  {
+   "id": 47,
+   "t": 57996,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 14 video games in “List of video games listed among the best”",
+   "source": "app"
+  },
+  {
+   "id": 48,
+   "t": 57996,
+   "phase": "works",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 400,
+    "temperature": 0,
+    "messages": [
+     "system: You help build playlists for a music year-guessing party game. Reply with valid JSON only, no explanations.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nFrom the text below, list the titles of video games that fit the category. Only titles named in the text, most famous first.\nReturn a JSON array of strings. Return [] if none.\n\nTEXT:\nA Mind Forever Voyaging | Adventure | Infocom | Apple II, Commodore 128, PC, Mac\nSuper Mario Bros. | Platform | Nintendo R&D4 | Nintendo | NES\nTetris | Puzzle | Alexey Pajitnov | Elorg | Electronika 60\nUltima IV: Quest of the Avatar | Role-playing | Origin Systems | Apple II\n1986 | Arkanoid | Block breaker | Taito | Arcade\nBubble Bobble | Platform | Taito | Arcade\nCastlevania | Platform | Konami | NES\nThe Legend of Zelda | Action-adventure | Nintendo R&D4 | Nintendo | NES\nMetroid | Action-adventure | Nintendo R&D1, Intelligent Systems | Nintendo | NES\nOut Run | Racing | Sega | Arcade\n1987 | Contra | Run and gun | Konami | Arcade\nDouble Dragon | Beat 'em up | Technōs Japan | Taito | Arcade\nDungeon Master | Role-playing | FTL Games | Atari ST\nHead over Heels | Action-adventure | Ocean Software | ZX Spectrum\nMike Tyson's Punch-Out!! | Sports | Nintendo R&D3 | Nintendo | NES\nR-Type | Shoot 'em up | Irem | Arcade\nSid Meier's Pirates! | Action-adventure | MicroProse | Commodore 64\n1988 | Mega Man 2 | Platform | Capcom | NES\nNinja Gaiden | Platform | Tecmo | NES\nSuper Mario Bros. 3 | Platform | Nintendo R&D4 | Nintendo | NES\n1989 | Final Fight | Beat 'em up | Capcom | Arcade\nGolden Axe | Beat 'em up | Team Shinobi | Sega | Arcade\nPopulou… (3232 chars)"
+    ]
+   },
+   "output": "```json\n[\n  \"Super Mario Bros.\",\n  \"Tetris\",\n  \"Zelda\",\n  \"Contra III\",\n  \"Final Fantasy IV\",\n  \"The Legend of Zelda: Indiana Jones and the Fate of Atlantis\",\n  \"Mortal Kombat\"\n]\n```",
+   "status": "ok",
+   "dur": 4488
+  },
+  {
+   "id": 49,
+   "t": 62484,
+   "phase": "works",
+   "kind": "log",
+   "name": "Model found 7 video games in “List of video games listed among the best”",
+   "source": "app"
+  },
+  {
+   "id": 50,
+   "t": 62484,
+   "phase": "works",
+   "kind": "decision",
+   "name": "works found",
+   "source": "app",
+   "output": [
+    "Tetris [unverified]",
+    "Minecraft [unverified]",
+    "Grand Theft Auto V [unverified]",
+    "Red Dead Redemption 2 [unverified]",
+    "Wii Sports [unverified]",
+    "Mario Kart 8 [unverified]",
+    "PUBG [unverified]",
+    "The Elder Scrolls V: Skyrim [unverified]",
+    "The Witcher 3 [unverified]",
+    "Super Mario Odyssey [unverified]",
+    "Animal Crossing: New Horizons [unverified]",
+    "The Sims [unverified]",
+    "Overwatch [unverified]",
+    "Pokémon Red/Blue/Yellow [unverified]",
+    "Call of Duty: Black Ops III [unverified]",
+    "Call of Duty: Modern Warfare [unverified]",
+    "Sonic the Hedgehog [unverified]",
+    "Payday 2 [unverified]",
+    "Cyberpunk 2077 [unverified]",
+    "Grand Theft Auto VI [unverified]",
+    "The Legend of Zelda: Ocarina of Time [unverified]",
+    "The Witcher 3: Wild Hunt - Remastered [unverified]",
+    "Resident Evil Requiem [unverified]",
+    "PlayerUnknown's Battlegrounds [unverified]",
+    "Phantasy Star Online 2 [unverified]",
+    "… +34 more"
+   ]
+  },
+  {
+   "id": 51,
+   "t": 62484,
+   "phase": "AI agent",
+   "kind": "phase",
+   "name": "AI agent",
+   "source": "app",
+   "note": "Gemma calls tools: wikipedia, find_works, composer, soundtrack, add_songs"
+  },
+  {
+   "id": 52,
+   "t": 62484,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "AI agent: researching with tools (Wikipedia, Wikidata, MusicBrainz)…",
+   "source": "app"
+  },
+  {
+   "id": 53,
+   "t": 62484,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 200,
+    "temperature": 0,
+    "messages": [
+     "system: You are a research agent that builds a playlist for a music year-guessing party game.\nYou work by calling tools. Each reply must be exactly ONE JSON object and nothing else:\n{\"tool\": \"<name>\", \"args\": {...}}\n\nTools:\n- wikipedia {\"query\": \"search text\"}: Search Wikipedia and read the most relevant passages (facts, lists of games/films, composers).\n- find_works {\"name\": \"series or title\"}: Look up a game/film/TV series (e.g. \"Gothic\", \"Star Wars\") or a single title on Wikidata. Lists its works with year and composer, and adds them to the category.\n- composer {\"name\": \"composer name\"}: List a composer's soundtrack albums from MusicBrainz and add those works to the category.\n- soundtrack {\"work\": \"title\", \"composer\": \"optional name\"}: Get the official soundtrack tracklist of one game/film from MusicBrainz and add its best tracks.\n- add_songs {\"songs\": [\"Artist - Title\", ...]}: Add songs you are confident about (each is verified against music stores later).\n- finish {}: Stop when the category has enough good material.\n\nStrategy: identify the works (games, films, series) or songs the category is about, find their composers, then get soundtrack tracks. Prefer facts from tools over memory. Don't repeat a call. Call finish when done.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nWhat is your first tool call?"
+    ]
+   },
+   "output": "```json\n{\n  \"tool\": \"wikipedia\",\n  \"args\": {\n    \"query\": \"most popular video games from 2000 to 2026\"\n  }\n}\n```",
+   "status": "ok",
+   "dur": 2752
+  },
+  {
+   "id": 54,
+   "t": 65236,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "AI → wikipedia(\"most popular video games from 2000 to 2026\")",
+   "source": "app"
+  },
+  {
+   "id": 55,
+   "t": 65237,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "search",
+   "source": "wikipedia",
+   "input": {
+    "query": "most popular video games from 2000 to 2026",
+    "lang": "en",
+    "max": 3
+   },
+   "output": [
+    "2026 in video games",
+    "List of best-selling video games",
+    "List of video games listed among the best"
+   ],
+   "status": "ok",
+   "dur": 2
+  },
+  {
+   "id": 56,
+   "t": 65238,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "read page (text)",
+   "source": "wikipedia",
+   "input": {
+    "title": "2026 in video games",
+    "lang": "en"
+   },
+   "output": {
+    "title": "2026 in video games",
+    "chars": 5312,
+    "start": "In the video game industry, 2026 continues trends resulting from the large-scale layoffs from previous years, as well as impacts on hardware and consoles due to limitations on computer memory availability. These impacts are expected to dela"
+   },
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 57,
+   "t": 65239,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "read page (text)",
+   "source": "wikipedia",
+   "input": {
+    "title": "List of best-selling video games",
+    "lang": "en"
+   },
+   "output": {
+    "title": "List of best-selling video games",
+    "chars": 3133,
+    "start": "This is a list of the best-selling video games worldwide, ranked up to 50th place by reported software unit sales. Reliable sources are split as to whether the title of best-selling video game should belong to Tetris, a 1988 multi-platform "
+   },
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 58,
+   "t": 65236,
+   "phase": "AI agent",
+   "kind": "tool",
+   "name": "tool wikipedia",
+   "source": "wikipedia",
+   "input": {
+    "query": "most popular video games from 2000 to 2026"
+   },
+   "output": "[2026 in video games] In the video game industry, 2026 continues trends resulting from the large-scale layoffs from previous years, as well as impacts on hardware and consoles due to limitations on computer memory availability. These impacts are expected to delay releases of new console hardware, and have pushed on AAA developers to consider optimizing games for less powerful hardware.\n[List of best-selling video games] This is a list of the best-selling video games worldwide, ranked up to 50th place by reported software unit sales. Reliable sources are split as to whether the title of best-selling video game should belong to Tetris, a 1988 multi-platform puzzle video game created by Alexey Pajitnov, or to Minecraft, a 2011 multi-platform sandbox game created by Markus Persson and developed by Mojang Studios.\n[List of best-selling video games] List of best-selling video game franchises List of best-selling video games in the United States by year Lists of best-selling video games by platform List of best-selling Nintendo video games List of best-selling game consoles List of most-played mobile games by player count List of highest-grossing arcade games List of highest-grossing media franchises",
+   "status": "ok",
+   "dur": 3
+  },
+  {
+   "id": 59,
+   "t": 65239,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "   [2026 in video games] In the video game industry, 2026 continues trends resulting from the large-scale layoffs from previous years, as well ",
+   "source": "app"
+  },
+  {
+   "id": 60,
+   "t": 65239,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 200,
+    "temperature": 0,
+    "messages": [
+     "system: You are a research agent that builds a playlist for a music year-guessing party game.\nYou work by calling tools. Each reply must be exactly ONE JSON object and nothing else:\n{\"tool\": \"<name>\", \"args\": {...}}\n\nTools:\n- wikipedia {\"query\": \"search text\"}: Search Wikipedia and read the most relevant passages (facts, lists of games/films, composers).\n- find_works {\"name\": \"series or title\"}: Look up a game/film/TV series (e.g. \"Gothic\", \"Star Wars\") or a single title on Wikidata. Lists its works with year and composer, and adds them to the category.\n- composer {\"name\": \"composer name\"}: List a composer's soundtrack albums from MusicBrainz and add those works to the category.\n- soundtrack {\"work\": \"title\", \"composer\": \"optional name\"}: Get the official soundtrack tracklist of one game/film from MusicBrainz and add its best tracks.\n- add_songs {\"songs\": [\"Artist - Title\", ...]}: Add songs you are confident about (each is verified against music stores later).\n- finish {}: Stop when the category has enough good material.\n\nStrategy: identify the works (games, films, series) or songs the category is about, find their composers, then get soundtrack tracks. Prefer facts from tools over memory. Don't repeat a call. Call finish when done.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nWhat is your first tool call?",
+     "assistant: {\"tool\":\"wikipedia\",\"args\":{\"query\":\"most popular video games from 2000 to 2026\"}}",
+     "user: Result of wikipedia:\n[2026 in video games] In the video game industry, 2026 continues trends resulting from the large-scale layoffs from previous years, as well as impacts on hardware and consoles due to limitations on computer memory availability. These impacts are expected to delay releases of new console hardware, and have pushed on AAA developers to consider optimizing games for less powerful hardware.\n[List of best-selling video games] This is a list of the best-selling video games worldwide, ranked up to 50th place by reported software unit sales. Reliable sources are split as to whether the title of best-selling video game should belong to Tetris, a 1988 multi-platform puzzle video game created by Alexey Pajitnov, or to Minecraft, a 2011 multi-platform sandbox game created by Markus Persson and developed by Mojang Studios.\n[List of best-selling video games] List of best-selling video game franchises List of best-selling video games in the United States by year Lists of best-selling video games by platform List of best-selling Nintendo video games List of best-selling game consoles List of most-played mobile games by player count List of highest-grossing arcade games List of highest-grossing media franchises\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?"
+    ]
+   },
+   "output": "```json\n{\n  \"tool\": \"find_works\",\n  \"args\": {\n    \"name\": \"most popular video games 2000 to 2026\"\n  }\n}\n```",
+   "status": "ok",
+   "dur": 3587
+  },
+  {
+   "id": 61,
+   "t": 68826,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "AI → find_works(\"most popular video games 2000 to 2026\")",
+   "source": "app"
+  },
+  {
+   "id": 62,
+   "t": 68826,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "find series / franchise",
+   "source": "wikidata",
+   "input": {
+    "name": "most popular video games 2000 to 2026",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": null,
+   "status": "empty",
+   "dur": 1
+  },
+  {
+   "id": 63,
+   "t": 68827,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "find entity",
+   "source": "wikidata",
+   "input": {
+    "label": "most popular video games 2000 to 2026",
+    "lang": "en"
+   },
+   "output": null,
+   "status": "empty",
+   "dur": 1
+  },
+  {
+   "id": 64,
+   "t": 68826,
+   "phase": "AI agent",
+   "kind": "tool",
+   "name": "tool find_works",
+   "source": "wikidata",
+   "input": {
+    "name": "most popular video games 2000 to 2026"
+   },
+   "output": "Nothing found on Wikidata for \"most popular video games 2000 to 2026\".",
+   "status": "ok",
+   "dur": 2
+  },
+  {
+   "id": 65,
+   "t": 68828,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "   Nothing found on Wikidata for \"most popular video games 2000 to 2026\".",
+   "source": "app"
+  },
+  {
+   "id": 66,
+   "t": 68828,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 200,
+    "temperature": 0,
+    "messages": [
+     "system: You are a research agent that builds a playlist for a music year-guessing party game.\nYou work by calling tools. Each reply must be exactly ONE JSON object and nothing else:\n{\"tool\": \"<name>\", \"args\": {...}}\n\nTools:\n- wikipedia {\"query\": \"search text\"}: Search Wikipedia and read the most relevant passages (facts, lists of games/films, composers).\n- find_works {\"name\": \"series or title\"}: Look up a game/film/TV series (e.g. \"Gothic\", \"Star Wars\") or a single title on Wikidata. Lists its works with year and composer, and adds them to the category.\n- composer {\"name\": \"composer name\"}: List a composer's soundtrack albums from MusicBrainz and add those works to the category.\n- soundtrack {\"work\": \"title\", \"composer\": \"optional name\"}: Get the official soundtrack tracklist of one game/film from MusicBrainz and add its best tracks.\n- add_songs {\"songs\": [\"Artist - Title\", ...]}: Add songs you are confident about (each is verified against music stores later).\n- finish {}: Stop when the category has enough good material.\n\nStrategy: identify the works (games, films, series) or songs the category is about, find their composers, then get soundtrack tracks. Prefer facts from tools over memory. Don't repeat a call. Call finish when done.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nWhat is your first tool call?",
+     "assistant: {\"tool\":\"wikipedia\",\"args\":{\"query\":\"most popular video games from 2000 to 2026\"}}",
+     "user: Result of wikipedia:\n[2026 in video games] In the video game industry, 2026 continues trends resulting from the large-scale layoffs from previous years, as well as impacts on hardware and consoles due to limitations on computer memory availability. These impacts are expected to delay releases of new console hardware, and have pushed on AAA developers to consider optimizing games for less powerful hardware.\n[List of best-selling video games] This is a list of the best-selling video games worldwide, ranked up to 50th place by reported software unit sales. Reliable sources are split as to whether the title of best-selling video game should belong to Tetris, a 1988 multi-platform puzzle video game created by Alexey Pajitnov, or to Minecraft, a 2011 multi-platform sandbox game created by Markus Persson and developed by Mojang Studios.\n[List of best-selling video games] List of best-selling video game franchises List of best-selling video games in the United States by year Lists of best-selling video games by platform List of best-selling Nintendo video games List of best-selling game consoles List of most-played mobile games by player count List of highest-grossing arcade games List of highest-grossing media franchises\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool\":\"find_works\",\"args\":{\"name\":\"most popular video games 2000 to 2026\"}}",
+     "user: Result of find_works:\nNothing found on Wikidata for \"most popular video games 2000 to 2026\".\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?"
+    ]
+   },
+   "output": "{\"tool Activated\": \"add_songs\", \"args\": {\"songs\": []}}",
+   "status": "ok",
+   "dur": 2584
+  },
+  {
+   "id": 67,
+   "t": 71412,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "AI → add_songs([])",
+   "source": "app"
+  },
+  {
+   "id": 68,
+   "t": 71412,
+   "phase": "AI agent",
+   "kind": "tool",
+   "name": "tool add_songs",
+   "source": "gemma",
+   "input": {
+    "songs": []
+   },
+   "output": "Added 0 of 0 songs.",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 69,
+   "t": 71413,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "   Added 0 of 0 songs.",
+   "source": "app"
+  },
+  {
+   "id": 70,
+   "t": 71413,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 200,
+    "temperature": 0,
+    "messages": [
+     "system: You are a research agent that builds a playlist for a music year-guessing party game.\nYou work by calling tools. Each reply must be exactly ONE JSON object and nothing else:\n{\"tool\": \"<name>\", \"args\": {...}}\n\nTools:\n- wikipedia {\"query\": \"search text\"}: Search Wikipedia and read the most relevant passages (facts, lists of games/films, composers).\n- find_works {\"name\": \"series or title\"}: Look up a game/film/TV series (e.g. \"Gothic\", \"Star Wars\") or a single title on Wikidata. Lists its works with year and composer, and adds them to the category.\n- composer {\"name\": \"composer name\"}: List a composer's soundtrack albums from MusicBrainz and add those works to the category.\n- soundtrack {\"work\": \"title\", \"composer\": \"optional name\"}: Get the official soundtrack tracklist of one game/film from MusicBrainz and add its best tracks.\n- add_songs {\"songs\": [\"Artist - Title\", ...]}: Add songs you are confident about (each is verified against music stores later).\n- finish {}: Stop when the category has enough good material.\n\nStrategy: identify the works (games, films, series) or songs the category is about, find their composers, then get soundtrack tracks. Prefer facts from tools over memory. Don't repeat a call. Call finish when done.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nWhat is your first tool call?",
+     "assistant: {\"tool\":\"wikipedia\",\"args\":{\"query\":\"most popular video games from 2000 to 2026\"}}",
+     "user: Result of wikipedia:\n[2026 in video games] In the video game industry, 2026 continues trends resulting from the large-scale layoffs from previous years, as well as impacts on hardware and consoles due to limitations on computer memory availability. These impacts are expected to delay releases of new console hardware, and have pushed on AAA developers to consider optimizing games for less powerful hardware.\n[List of best-selling video games] This is a list of the best-selling video games worldwide, ranked up to 50th place by reported software unit sales. Reliable sources are split as to whether the title of best-selling video game should belong to Tetris, a 1988 multi-platform puzzle video game created by Alexey Pajitnov, or to Minecraft, a 2011 multi-platform sandbox game created by Markus Persson and developed by Mojang Studios.\n[List of best-selling video games] List of best-selling video game franchises List of best-selling video games in the United States by year Lists of best-selling video games by platform List of best-selling Nintendo video games List of best-selling game consoles List of most-played mobile games by player count List of highest-grossing arcade games List of highest-grossing media franchises\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool\":\"find_works\",\"args\":{\"name\":\"most popular video games 2000 to 2026\"}}",
+     "user: Result of find_works:\nNothing found on Wikidata for \"most popular video games 2000 to 2026\".\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool\":\"add_songs\",\"args\":{\"songs\":[]}}",
+     "user: Result of add_songs:\nAdded 0 of 0 songs.\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?"
+    ]
+   },
+   "output": "{\"tool ADD_songs\": {\"songs\": []}}",
+   "status": "ok",
+   "dur": 2548
+  },
+  {
+   "id": 71,
+   "t": 73961,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "AI agent: not a tool call: {\"tool ADD_songs\": {\"songs\": []}}",
+   "source": "app"
+  },
+  {
+   "id": 72,
+   "t": 73961,
+   "phase": "AI agent",
+   "kind": "decision",
+   "name": "AI agent: invalid reply",
+   "source": "gemma",
+   "input": "{\"tool ADD_songs\": {\"songs\": []}}",
+   "status": "error",
+   "note": "not a valid tool call"
+  },
+  {
+   "id": 73,
+   "t": 73961,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 200,
+    "temperature": 0,
+    "messages": [
+     "system: You are a research agent that builds a playlist for a music year-guessing party game.\nYou work by calling tools. Each reply must be exactly ONE JSON object and nothing else:\n{\"tool\": \"<name>\", \"args\": {...}}\n\nTools:\n- wikipedia {\"query\": \"search text\"}: Search Wikipedia and read the most relevant passages (facts, lists of games/films, composers).\n- find_works {\"name\": \"series or title\"}: Look up a game/film/TV series (e.g. \"Gothic\", \"Star Wars\") or a single title on Wikidata. Lists its works with year and composer, and adds them to the category.\n- composer {\"name\": \"composer name\"}: List a composer's soundtrack albums from MusicBrainz and add those works to the category.\n- soundtrack {\"work\": \"title\", \"composer\": \"optional name\"}: Get the official soundtrack tracklist of one game/film from MusicBrainz and add its best tracks.\n- add_songs {\"songs\": [\"Artist - Title\", ...]}: Add songs you are confident about (each is verified against music stores later).\n- finish {}: Stop when the category has enough good material.\n\nStrategy: identify the works (games, films, series) or songs the category is about, find their composers, then get soundtrack tracks. Prefer facts from tools over memory. Don't repeat a call. Call finish when done.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nWhat is your first tool call?",
+     "assistant: {\"tool\":\"wikipedia\",\"args\":{\"query\":\"most popular video games from 2000 to 2026\"}}",
+     "user: Result of wikipedia:\n[2026 in video games] In the video game industry, 2026 continues trends resulting from the large-scale layoffs from previous years, as well as impacts on hardware and consoles due to limitations on computer memory availability. These impacts are expected to delay releases of new console hardware, and have pushed on AAA developers to consider optimizing games for less powerful hardware.\n[List of best-selling video games] This is a list of the best-selling video games worldwide, ranked up to 50th place by reported software unit sales. Reliable sources are split as to whether the title of best-selling video game should belong to Tetris, a 1988 multi-platform puzzle video game created by Alexey Pajitnov, or to Minecraft, a 2011 multi-platform sandbox game created by Markus Persson and developed by Mojang Studios.\n[List of best-selling video games] List of best-selling video game franchises List of best-selling video games in the United States by year Lists of best-selling video games by platform List of best-selling Nintendo video games List of best-selling game consoles List of most-played mobile games by player count List of highest-grossing arcade games List of highest-grossing media franchises\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool\":\"find_works\",\"args\":{\"name\":\"most popular video games 2000 to 2026\"}}",
+     "user: Result of find_works:\nNothing found on Wikidata for \"most popular video games 2000 to 2026\".\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool\":\"add_songs\",\"args\":{\"songs\":[]}}",
+     "user: Result of add_songs:\nAdded 0 of 0 songs.\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool ADD_songs\": {\"songs\": []}}",
+     "user: Reply with one JSON tool call like {\"tool\": \"find_works\", \"args\": {\"name\": \"...\"}}. Valid tools: wikipedia, find_works, composer, soundtrack, add_songs, finish."
+    ]
+   },
+   "output": "{\"tool TO_call\": \"find_works\", \"args\": {\"name\": \"most popular video games 2000 to 2026\"}}",
+   "status": "ok",
+   "dur": 3597
+  },
+  {
+   "id": 74,
+   "t": 77558,
+   "phase": "AI agent",
+   "kind": "decision",
+   "name": "AI agent: repeated find_works",
+   "source": "gemma",
+   "input": {
+    "name": "most popular video games 2000 to 2026"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 75,
+   "t": 77558,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 200,
+    "temperature": 0,
+    "messages": [
+     "system: You are a research agent that builds a playlist for a music year-guessing party game.\nYou work by calling tools. Each reply must be exactly ONE JSON object and nothing else:\n{\"tool\": \"<name>\", \"args\": {...}}\n\nTools:\n- wikipedia {\"query\": \"search text\"}: Search Wikipedia and read the most relevant passages (facts, lists of games/films, composers).\n- find_works {\"name\": \"series or title\"}: Look up a game/film/TV series (e.g. \"Gothic\", \"Star Wars\") or a single title on Wikidata. Lists its works with year and composer, and adds them to the category.\n- composer {\"name\": \"composer name\"}: List a composer's soundtrack albums from MusicBrainz and add those works to the category.\n- soundtrack {\"work\": \"title\", \"composer\": \"optional name\"}: Get the official soundtrack tracklist of one game/film from MusicBrainz and add its best tracks.\n- add_songs {\"songs\": [\"Artist - Title\", ...]}: Add songs you are confident about (each is verified against music stores later).\n- finish {}: Stop when the category has enough good material.\n\nStrategy: identify the works (games, films, series) or songs the category is about, find their composers, then get soundtrack tracks. Prefer facts from tools over memory. Don't repeat a call. Call finish when done.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nWhat is your first tool call?",
+     "assistant: {\"tool\":\"find_works\",\"args\":{\"name\":\"most popular video games 2000 to 2026\"}}",
+     "user: Result of find_works:\nNothing found on Wikidata for \"most popular video games 2000 to 2026\".\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool\":\"add_songs\",\"args\":{\"songs\":[]}}",
+     "user: Result of add_songs:\nAdded 0 of 0 songs.\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool ADD_songs\": {\"songs\": []}}",
+     "user: Reply with one JSON tool call like {\"tool\": \"find_works\", \"args\": {\"name\": \"...\"}}. Valid tools: wikipedia, find_works, composer, soundtrack, add_songs, finish.",
+     "assistant: {\"tool\":\"find_works\",\"args\":{\"name\":\"most popular video games 2000 to 2026\"}}",
+     "user: Result of find_works:\nYou already made this call. Try a different tool or arguments, or finish.\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?"
+    ]
+   },
+   "output": "{\"tool\": \"add_songs\", \"args\": {\"songs\": []}}",
+   "status": "ok",
+   "dur": 2328
+  },
+  {
+   "id": 76,
+   "t": 79886,
+   "phase": "AI agent",
+   "kind": "decision",
+   "name": "AI agent: repeated add_songs",
+   "source": "gemma",
+   "input": {
+    "songs": []
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 77,
+   "t": 79886,
+   "phase": "AI agent",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 200,
+    "temperature": 0,
+    "messages": [
+     "system: You are a research agent that builds a playlist for a music year-guessing party game.\nYou work by calling tools. Each reply must be exactly ONE JSON object and nothing else:\n{\"tool\": \"<name>\", \"args\": {...}}\n\nTools:\n- wikipedia {\"query\": \"search text\"}: Search Wikipedia and read the most relevant passages (facts, lists of games/films, composers).\n- find_works {\"name\": \"series or title\"}: Look up a game/film/TV series (e.g. \"Gothic\", \"Star Wars\") or a single title on Wikidata. Lists its works with year and composer, and adds them to the category.\n- composer {\"name\": \"composer name\"}: List a composer's soundtrack albums from MusicBrainz and add those works to the category.\n- soundtrack {\"work\": \"title\", \"composer\": \"optional name\"}: Get the official soundtrack tracklist of one game/film from MusicBrainz and add its best tracks.\n- add_songs {\"songs\": [\"Artist - Title\", ...]}: Add songs you are confident about (each is verified against music stores later).\n- finish {}: Stop when the category has enough good material.\n\nStrategy: identify the works (games, films, series) or songs the category is about, find their composers, then get soundtrack tracks. Prefer facts from tools over memory. Don't repeat a call. Call finish when done.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nWhat is your first tool call?",
+     "assistant: {\"tool\":\"add_songs\",\"args\":{\"songs\":[]}}",
+     "user: Result of add_songs:\nAdded 0 of 0 songs.\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool ADD_songs\": {\"songs\": []}}",
+     "user: Reply with one JSON tool call like {\"tool\": \"find_works\", \"args\": {\"name\": \"...\"}}. Valid tools: wikipedia, find_works, composer, soundtrack, add_songs, finish.",
+     "assistant: {\"tool\":\"find_works\",\"args\":{\"name\":\"most popular video games 2000 to 2026\"}}",
+     "user: Result of find_works:\nYou already made this call. Try a different tool or arguments, or finish.\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?",
+     "assistant: {\"tool\":\"add_songs\",\"args\":{\"songs\":[]}}",
+     "user: Result of add_songs:\nYou already made this call. Try a different tool or arguments, or finish.\n\nCategory so far: 59 works (Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim…), 0 songs, target 100 songs.\nNext tool call?"
+    ]
+   },
+   "output": "{\"toolADD_songs\": {\"songs\": []}}",
+   "status": "ok",
+   "dur": 2093
+  },
+  {
+   "id": 78,
+   "t": 81978,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "AI agent: not a tool call: {\"toolADD_songs\": {\"songs\": []}}",
+   "source": "app"
+  },
+  {
+   "id": 79,
+   "t": 81978,
+   "phase": "AI agent",
+   "kind": "decision",
+   "name": "AI agent: invalid reply",
+   "source": "gemma",
+   "input": "{\"toolADD_songs\": {\"songs\": []}}",
+   "status": "error",
+   "note": "not a valid tool call"
+  },
+  {
+   "id": 80,
+   "t": 81978,
+   "phase": "AI agent",
+   "kind": "log",
+   "name": "AI agent: replies were not valid tool calls, stopping",
+   "source": "app"
+  },
+  {
+   "id": 81,
+   "t": 81978,
+   "phase": "verify works",
+   "kind": "phase",
+   "name": "verify works",
+   "source": "app",
+   "note": "Keep only works in scope (series/studio), inside the years, and verified on Wikidata"
+  },
+  {
+   "id": 82,
+   "t": 81978,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Tetris",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Tetris (1989) [Q3519191]",
+   "status": "ok",
+   "dur": 1
+  },
+  {
+   "id": 83,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Tetris",
+   "source": "app",
+   "input": {
+    "title": "Tetris",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 1989 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 84,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Minecraft",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Minecraft (2011) [Q49740]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 85,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Minecraft",
+   "source": "app",
+   "input": {
+    "title": "Minecraft",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2011 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 86,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Grand Theft Auto V",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Grand Theft Auto V (2013) [Q17452]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 87,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Grand Theft Auto V",
+   "source": "app",
+   "input": {
+    "title": "Grand Theft Auto V",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2013 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 88,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Red Dead Redemption 2",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Red Dead Redemption 2 (2018) [Q27438121]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 89,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Red Dead Redemption 2",
+   "source": "app",
+   "input": {
+    "title": "Red Dead Redemption 2",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2018 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 90,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Wii Sports",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Wii Sports (2006) [Q71936]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 91,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Wii Sports",
+   "source": "app",
+   "input": {
+    "title": "Wii Sports",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2006 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 92,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Mario Kart 8",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Mario Kart 8 (2014) [Q13427106]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 93,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Mario Kart 8",
+   "source": "app",
+   "input": {
+    "title": "Mario Kart 8",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2014 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 94,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "PUBG",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "PUBG Mobile (2018) [Q63595820]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 95,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: PUBG",
+   "source": "app",
+   "input": {
+    "title": "PUBG",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2018 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 96,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "The Elder Scrolls V: Skyrim",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "The Elder Scrolls V: Skyrim (2011) [Q323862]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 97,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: The Elder Scrolls V: Skyrim",
+   "source": "app",
+   "input": {
+    "title": "The Elder Scrolls V: Skyrim",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2011 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 98,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "The Witcher 3",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "The Witcher 3: Wild Hunt (2015) [Q4267401]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 99,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: The Witcher 3",
+   "source": "app",
+   "input": {
+    "title": "The Witcher 3",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2015 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 100,
+   "t": 81980,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Super Mario Odyssey",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": null,
+   "status": "empty",
+   "dur": 0
+  },
+  {
+   "id": 101,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Super Mario Odyssey",
+   "source": "app",
+   "input": {
+    "title": "Super Mario Odyssey",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "not found on Wikidata as this kind of work"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 102,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Animal Crossing: New Horizons",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Animal Crossing: New Horizons (2020) [Q64566657]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 103,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Animal Crossing: New Horizons",
+   "source": "app",
+   "input": {
+    "title": "Animal Crossing: New Horizons",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2020 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 104,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "The Sims",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "The Sims (2000) [Q184816]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 105,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: The Sims",
+   "source": "app",
+   "input": {
+    "title": "The Sims",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "kept",
+    "as": "The Sims (2000) [Q184816]"
+   },
+   "status": "ok"
+  },
+  {
+   "id": 106,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Overwatch",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Overwatch (2016) [Q18515944]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 107,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Overwatch",
+   "source": "app",
+   "input": {
+    "title": "Overwatch",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2016 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 108,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Pokémon Red/Blue/Yellow",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": null,
+   "status": "empty",
+   "dur": 0
+  },
+  {
+   "id": 109,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Pokémon Red/Blue/Yellow",
+   "source": "app",
+   "input": {
+    "title": "Pokémon Red/Blue/Yellow",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "not found on Wikidata as this kind of work"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 110,
+   "t": 81981,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Call of Duty: Black Ops III",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Call of Duty: Black Ops III (2015) [Q19789342]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 111,
+   "t": 81982,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Call of Duty: Black Ops III",
+   "source": "app",
+   "input": {
+    "title": "Call of Duty: Black Ops III",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2015 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 112,
+   "t": 81982,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Call of Duty: Modern Warfare",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Call of Duty: Modern Warfare (2019) [Q64083878]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 113,
+   "t": 81982,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Call of Duty: Modern Warfare",
+   "source": "app",
+   "input": {
+    "title": "Call of Duty: Modern Warfare",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2019 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 114,
+   "t": 81982,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Sonic the Hedgehog",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Sonic the Hedgehog (1991) [Q37123]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 115,
+   "t": 81982,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Sonic the Hedgehog",
+   "source": "app",
+   "input": {
+    "title": "Sonic the Hedgehog",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 1991 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 116,
+   "t": 81982,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Payday 2",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Payday 2 (2013) [Q7156711]",
+   "status": "ok",
+   "dur": 0
+  },
+  {
+   "id": 117,
+   "t": 81982,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Payday 2",
+   "source": "app",
+   "input": {
+    "title": "Payday 2",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2013 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 118,
+   "t": 82293,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q3182559"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "Cyberpunk 2077 (2020) – music: Paul Leonard-Morgan, Marcin Przybyłowicz, P.T. Adamczyk"
+    ]
+   },
+   "status": "ok",
+   "dur": 2025
+  },
+  {
+   "id": 119,
+   "t": 81982,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Cyberpunk 2077",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Cyberpunk 2077 (2020) [Q3182559]",
+   "status": "ok",
+   "dur": 2338
+  },
+  {
+   "id": 120,
+   "t": 84319,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Cyberpunk 2077",
+   "source": "app",
+   "input": {
+    "title": "Cyberpunk 2077",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2020 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 121,
+   "t": 84570,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q23648408"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "Grand Theft Auto VI (2026)"
+    ]
+   },
+   "status": "ok",
+   "dur": 1990
+  },
+  {
+   "id": 122,
+   "t": 84319,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Grand Theft Auto VI",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Grand Theft Auto VI (2026) [Q23648408]",
+   "status": "ok",
+   "dur": 2241
+  },
+  {
+   "id": 123,
+   "t": 86560,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Grand Theft Auto VI",
+   "source": "app",
+   "input": {
+    "title": "Grand Theft Auto VI",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2026 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 124,
+   "t": 86883,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q213911"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "The Legend of Zelda: Ocarina of Time (1998) – music: Koji Kondo"
+    ]
+   },
+   "status": "ok",
+   "dur": 943
+  },
+  {
+   "id": 125,
+   "t": 86560,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "The Legend of Zelda: Ocarina of Time",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "The Legend of Zelda: Ocarina of Time (1998) [Q213911]",
+   "status": "ok",
+   "dur": 1266
+  },
+  {
+   "id": 126,
+   "t": 87826,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: The Legend of Zelda: Ocarina of Time",
+   "source": "app",
+   "input": {
+    "title": "The Legend of Zelda: Ocarina of Time",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 1998 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 127,
+   "t": 87826,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "The Witcher 3: Wild Hunt - Remastered",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": null,
+   "status": "empty",
+   "dur": 292
+  },
+  {
+   "id": 128,
+   "t": 88118,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: The Witcher 3: Wild Hunt - Remastered",
+   "source": "app",
+   "input": {
+    "title": "The Witcher 3: Wild Hunt - Remastered",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "not found on Wikidata as this kind of work"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 129,
+   "t": 88398,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q124983920"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "Resident Evil Requiem (2026)"
+    ]
+   },
+   "status": "ok",
+   "dur": 7834
+  },
+  {
+   "id": 130,
+   "t": 88118,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Resident Evil Requiem",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Resident Evil Requiem (2026) [Q124983920]",
+   "status": "ok",
+   "dur": 8114
+  },
+  {
+   "id": 131,
+   "t": 96232,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Resident Evil Requiem",
+   "source": "app",
+   "input": {
+    "title": "Resident Evil Requiem",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2026 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 132,
+   "t": 96548,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q28937399"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "PUBG: Battlegrounds (2017) – music: Tom Salta"
+    ]
+   },
+   "status": "ok",
+   "dur": 1528
+  },
+  {
+   "id": 133,
+   "t": 96232,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "PlayerUnknown's Battlegrounds",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "PUBG: Battlegrounds (2017) [Q28937399]",
+   "status": "ok",
+   "dur": 1844
+  },
+  {
+   "id": 134,
+   "t": 98076,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: PlayerUnknown's Battlegrounds",
+   "source": "app",
+   "input": {
+    "title": "PlayerUnknown's Battlegrounds",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2017 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 135,
+   "t": 98329,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q110163510"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "Phantasy Star Online 2 New Genesis (2020)"
+    ]
+   },
+   "status": "ok",
+   "dur": 1396
+  },
+  {
+   "id": 136,
+   "t": 98076,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Phantasy Star Online 2",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Phantasy Star Online 2 New Genesis (2020) [Q110163510]",
+   "status": "ok",
+   "dur": 1649
+  },
+  {
+   "id": 137,
+   "t": 99725,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Phantasy Star Online 2",
+   "source": "app",
+   "input": {
+    "title": "Phantasy Star Online 2",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2020 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 138,
+   "t": 99990,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q24442399"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "FIFA 17 (2016) – music: Atticus Ross"
+    ]
+   },
+   "status": "ok",
+   "dur": 853
+  },
+  {
+   "id": 139,
+   "t": 99725,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "FIFA 17",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "FIFA 17 (2016) [Q24442399]",
+   "status": "ok",
+   "dur": 1118
+  },
+  {
+   "id": 140,
+   "t": 100843,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: FIFA 17",
+   "source": "app",
+   "input": {
+    "title": "FIFA 17",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2016 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 141,
+   "t": 101169,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q20125373"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "Gears of War 4 (2016) – music: Ramin Djawadi"
+    ]
+   },
+   "status": "ok",
+   "dur": 2332
+  },
+  {
+   "id": 142,
+   "t": 100843,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Gears of War 4",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Gears of War 4 (2016) [Q20125373]",
+   "status": "ok",
+   "dur": 2658
+  },
+  {
+   "id": 143,
+   "t": 103501,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Gears of War 4",
+   "source": "app",
+   "input": {
+    "title": "Gears of War 4",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2016 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 144,
+   "t": 103771,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q47530747"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "Mario Kart Tour (2019)"
+    ]
+   },
+   "status": "ok",
+   "dur": 1287
+  },
+  {
+   "id": 145,
+   "t": 103501,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Mario Kart Tour",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Mario Kart Tour (2019) [Q47530747]",
+   "status": "ok",
+   "dur": 1558
+  },
+  {
+   "id": 146,
+   "t": 105059,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Mario Kart Tour",
+   "source": "app",
+   "input": {
+    "title": "Mario Kart Tour",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2019 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 147,
+   "t": 105323,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q64029241"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "Call of Duty: Mobile (2019)"
+    ]
+   },
+   "status": "ok",
+   "dur": 1857
+  },
+  {
+   "id": 148,
+   "t": 105059,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Call of Duty: Mobile",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Call of Duty: Mobile (2019) [Q64029241]",
+   "status": "ok",
+   "dur": 2123
+  },
+  {
+   "id": 149,
+   "t": 107181,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Call of Duty: Mobile",
+   "source": "app",
+   "input": {
+    "title": "Call of Duty: Mobile",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year 2019 outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 150,
+   "t": 107421,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "work details (year, composer, developer)",
+   "source": "wikidata",
+   "input": {
+    "ids": [
+     "Q581039"
+    ],
+    "max": 1,
+    "lang": "en"
+   },
+   "output": {
+    "count": 1,
+    "works": [
+     "Star Citizen – music: Geoff Zanelli, Pedro Macedo Camacho"
+    ]
+   },
+   "status": "ok",
+   "dur": 775
+  },
+  {
+   "id": 151,
+   "t": 107181,
+   "phase": "verify works",
+   "kind": "call",
+   "name": "verify work exists",
+   "source": "wikidata",
+   "input": {
+    "title": "Star Citizen",
+    "type": "video game",
+    "lang": "en"
+   },
+   "output": "Star Citizen [Q581039]",
+   "status": "ok",
+   "dur": 1015
+  },
+  {
+   "id": 152,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Star Citizen",
+   "source": "app",
+   "input": {
+    "title": "Star Citizen",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 153,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Genshin Impact",
+   "source": "app",
+   "input": {
+    "title": "Genshin Impact",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 154,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: The Last of Us Part II",
+   "source": "app",
+   "input": {
+    "title": "The Last of Us Part II",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 155,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Horizon Forbidden West",
+   "source": "app",
+   "input": {
+    "title": "Horizon Forbidden West",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 156,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Halo 2",
+   "source": "app",
+   "input": {
+    "title": "Halo 2",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 157,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Destiny",
+   "source": "app",
+   "input": {
+    "title": "Destiny",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 158,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: The Callisto Protocol",
+   "source": "app",
+   "input": {
+    "title": "The Callisto Protocol",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 159,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Final Fantasy VIII",
+   "source": "app",
+   "input": {
+    "title": "Final Fantasy VIII",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 160,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Halo 3",
+   "source": "app",
+   "input": {
+    "title": "Halo 3",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 161,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Final Fantasy VII Remake",
+   "source": "app",
+   "input": {
+    "title": "Final Fantasy VII Remake",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 162,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: The Oregon Trail",
+   "source": "app",
+   "input": {
+    "title": "The Oregon Trail",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 163,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Pong",
+   "source": "app",
+   "input": {
+    "title": "Pong",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 164,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Combat",
+   "source": "app",
+   "input": {
+    "title": "Combat",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 165,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Zork",
+   "source": "app",
+   "input": {
+    "title": "Zork",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 166,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Space Invaders",
+   "source": "app",
+   "input": {
+    "title": "Space Invaders",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 167,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Asteroids",
+   "source": "app",
+   "input": {
+    "title": "Asteroids",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 168,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Pac-Man",
+   "source": "app",
+   "input": {
+    "title": "Pac-Man",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 169,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Centipede",
+   "source": "app",
+   "input": {
+    "title": "Centipede",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 170,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Defender",
+   "source": "app",
+   "input": {
+    "title": "Defender",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 171,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Donkey Kong",
+   "source": "app",
+   "input": {
+    "title": "Donkey Kong",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 172,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Frogger",
+   "source": "app",
+   "input": {
+    "title": "Frogger",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 173,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Galaga",
+   "source": "app",
+   "input": {
+    "title": "Galaga",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 174,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Tempest",
+   "source": "app",
+   "input": {
+    "title": "Tempest",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 175,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Wizardry: Proving Grounds of the Mad Overlord",
+   "source": "app",
+   "input": {
+    "title": "Wizardry: Proving Grounds of the Mad Overlord",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 176,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Super Mario Bros.",
+   "source": "app",
+   "input": {
+    "title": "Super Mario Bros.",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 177,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Zelda",
+   "source": "app",
+   "input": {
+    "title": "Zelda",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 178,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Contra III",
+   "source": "app",
+   "input": {
+    "title": "Contra III",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 179,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Final Fantasy IV",
+   "source": "app",
+   "input": {
+    "title": "Final Fantasy IV",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 180,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: The Legend of Zelda: Indiana Jones and the Fate of Atlantis",
+   "source": "app",
+   "input": {
+    "title": "The Legend of Zelda: Indiana Jones and the Fate of Atlantis",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 181,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "decision",
+   "name": "work: Mortal Kombat",
+   "source": "app",
+   "input": {
+    "title": "Mortal Kombat",
+    "qid": null,
+    "year": null,
+    "composers": [],
+    "origin": "model / page text / composer album"
+   },
+   "output": {
+    "verdict": "dropped",
+    "reason": "year unknown outside 2000–2000"
+   },
+   "status": "skipped"
+  },
+  {
+   "id": 182,
+   "t": 108196,
+   "phase": "verify works",
+   "kind": "log",
+   "name": "Dropped 58 works that aren't verified or not in scope: Tetris, Minecraft, Grand Theft Auto V, Red Dead Redemption 2, Wii Sports, Mario Kart 8, PUBG, The Elder Scrolls V: Skyrim, The Witcher 3, Super Mario Odyssey, Animal Crossing: New Horizons, Overwatch…",
+   "source": "app"
+  },
+  {
+   "id": 183,
+   "t": 108196,
+   "phase": "soundtracks",
+   "kind": "phase",
+   "name": "soundtracks",
+   "source": "app",
+   "note": "Per work: Deezer albums (composer-checked) → offline MusicBrainz index → live MusicBrainz"
+  },
+  {
+   "id": 184,
+   "t": 108197,
+   "phase": "soundtracks",
+   "kind": "call",
+   "name": "/search/album",
+   "source": "deezer",
+   "input": {
+    "path": "/search/album",
+    "q": "The Sims original game soundtrack",
+    "limit": "10"
+   },
+   "output": {
+    "count": 10,
+    "total": 300,
+    "items": [
+     "Mark Mothersbaugh – The Sims 2 (Original Soundtrack) (10 tracks)",
+     "Steve Jablonsky – The Sims 3 (Original Soundtrack) (17 tracks)",
+     "EA Games Soundtrack – The Sims (Original Soundtrack) (15 tracks)",
+     "EA Games Soundtrack – The Sims 4 (18 tracks)",
+     "Ilan Eshkeri – The Sims 4, Vol. 2 (Original Game Soundtrack) (23 tracks)",
+     "John Debney – The Sims Medieval, Vol. 2 (8 tracks)",
+     "EA Games Soundtrack – The Sims Medieval, Vol. 1 (Original Score Soundtrack) (8 tracks)",
+     "Mark Mothersbaugh – The Sims 2: University (Original Soundtrack) (12 tracks)",
+     "Steve Jablonsky – The Sims 3: Late Night (6 tracks)",
+     "Mark Mothersbaugh – The Sims 2: Nightlife (Remixes) (Original Soundtrack) (14 tracks)"
+    ]
+   },
+   "status": "ok",
+   "dur": 161
+  },
+  {
+   "id": 185,
+   "t": 108358,
+   "phase": "soundtracks",
+   "kind": "call",
+   "name": "/search/album",
+   "source": "deezer",
+   "input": {
+    "path": "/search/album",
+    "q": "The Sims Jerry Martin",
+    "limit": "10"
+   },
+   "output": {
+    "count": 1,
+    "total": 1,
+    "items": [
+     "Jerry Martin – The Sims: Hot Date (Original Soundtrack) (8 tracks)"
+    ]
+   },
+   "status": "ok",
+   "dur": 132
+  },
+  {
+   "id": 186,
+   "t": 108490,
+   "phase": "soundtracks",
+   "kind": "call",
+   "name": "/album/:id/tracks",
+   "source": "deezer",
+   "input": {
+    "path": "/album/129445492/tracks",
+    "limit": "100"
+   },
+   "output": {
+    "count": 8,
+    "total": 8,
+    "items": [
+     "Jerry Martin – Going Out",
+     "Jerry Martin – The Club",
+     "Jerry Martin – Cab Ride",
+     "Jerry Martin – Smooth",
+     "Jerry Martin – Let's Dance",
+     "Kirk Casey – Play It Sim",
+     "Kirk Casey – Dizzy Sim",
+     "Jerry Martin – SIMtastic"
+    ]
+   },
+   "status": "ok",
+   "dur": 96
+  },
+  {
+   "id": 187,
+   "t": 108586,
+   "phase": "soundtracks",
+   "kind": "decision",
+   "name": "soundtrack: The Sims",
+   "source": "app",
+   "input": {
+    "work": "The Sims",
+    "year": 2000,
+    "composers": [
+     "Jerry Martin",
+     "Marc Russo"
+    ],
+    "tracksWanted": 15
+   },
+   "output": {
+    "deezerAlbums": [
+     "The Sims 2 (Original Soundtrack) – Mark Mothersbaugh: title is a different work (or a sequel)",
+     "The Sims 3 (Original Soundtrack) – Steve Jablonsky: title is a different work (or a sequel)",
+     "The Sims (Original Soundtrack) – EA Games Soundtrack: artist looks like a cover act or library label",
+     "The Sims 4 – EA Games Soundtrack: title is a different work (or a sequel)",
+     "The Sims 4, Vol. 2 (Original Game Soundtrack) – Ilan Eshkeri: title is a different work (or a sequel)",
+     "The Sims Medieval, Vol. 2 – John Debney: not by the known composer (Jerry Martin, Marc Russo)",
+     "The Sims Medieval, Vol. 1 (Original Score Soundtrack) – EA Games Soundtrack: artist looks like a cover act or library label",
+     "The Sims 2: University (Original Soundtrack) – Mark Mothersbaugh: title is a different work (or a sequel)",
+     "The Sims 3: Late Night – Steve Jablonsky: title is a different work (or a sequel)",
+     "The Sims 2: Nightlife (Remixes) (Original Soundtrack) – Mark Mothersbaugh: title is a different work (or a sequel)",
+     "The Sims: Hot Date (Original Soundtrack) – Jerry Martin: USED"
+    ],
+    "deezerTracks": [],
+    "musicbrainz": null,
+    "tracksAdded": [
+     "Jerry Martin – Cab Ride (Deezer, rank 111491)",
+     "Jerry Martin – Smooth (Deezer, rank 102057)",
+     "Jerry Martin – SIMtastic (Deezer, rank 102057)",
+     "Kirk Casey – Play It Sim (Deezer, rank 99667)",
+     "Jerry Martin – The Club (Deezer, rank 92307)",
+     "Jerry Martin – Let's Dance (Deezer, rank 82725)",
+     "Kirk Casey – Dizzy Sim (Deezer, rank 80507)",
+     "Jerry Martin – Going Out (Deezer, rank 70575)"
+    ]
+   },
+   "status": "ok"
+  },
+  {
+   "id": 188,
+   "t": 108586,
+   "phase": "soundtracks",
+   "kind": "log",
+   "name": "Soundtracks: 8 tracks from 1 video games",
+   "source": "app"
+  },
+  {
+   "id": 189,
+   "t": 108586,
+   "phase": "soundtracks",
+   "kind": "log",
+   "name": "8 candidates gathered",
+   "source": "app"
+  },
+  {
+   "id": 190,
+   "t": 108586,
+   "phase": "soundtracks",
+   "kind": "decision",
+   "name": "candidates gathered",
+   "source": "app",
+   "output": {
+    "count": 8,
+    "list": [
+     "Jerry Martin – Cab Ride [The Sims] ← The Sims soundtrack",
+     "Jerry Martin – Smooth [The Sims] ← The Sims soundtrack",
+     "Jerry Martin – SIMtastic [The Sims] ← The Sims soundtrack",
+     "Kirk Casey – Play It Sim [The Sims] ← The Sims soundtrack",
+     "Jerry Martin – The Club [The Sims] ← The Sims soundtrack",
+     "Jerry Martin – Let's Dance [The Sims] ← The Sims soundtrack",
+     "Kirk Casey – Dizzy Sim [The Sims] ← The Sims soundtrack",
+     "Jerry Martin – Going Out [The Sims] ← The Sims soundtrack"
+    ]
+   }
+  },
+  {
+   "id": 191,
+   "t": 108586,
+   "phase": "validate",
+   "kind": "phase",
+   "name": "validate",
+   "source": "app",
+   "note": "Each candidate must exist with a playable preview: Deezer → iTunes → YouTube → print-only (factual sources) → dropped"
+  },
+  {
+   "id": 192,
+   "t": 108587,
+   "phase": "validate",
+   "kind": "decision",
+   "name": "validate: Jerry Martin – Cab Ride",
+   "source": "app",
+   "input": {
+    "song": "Jerry Martin – Cab Ride",
+    "source": "The Sims soundtrack",
+    "alreadyFromDeezer": true
+   },
+   "output": {
+    "result": "Deezer preview",
+    "deezer": "Jerry Martin – Cab Ride (#864640882)"
+   },
+   "status": "ok"
+  },
+  {
+   "id": 193,
+   "t": 108587,
+   "phase": "validate",
+   "kind": "decision",
+   "name": "validate: Jerry Martin – Smooth",
+   "source": "app",
+   "input": {
+    "song": "Jerry Martin – Smooth",
+    "source": "The Sims soundtrack",
+    "alreadyFromDeezer": true
+   },
+   "output": {
+    "result": "Deezer preview",
+    "deezer": "Jerry Martin – Smooth (#864640892)"
+   },
+   "status": "ok"
+  },
+  {
+   "id": 194,
+   "t": 108587,
+   "phase": "validate",
+   "kind": "decision",
+   "name": "validate: Jerry Martin – SIMtastic",
+   "source": "app",
+   "input": {
+    "song": "Jerry Martin – SIMtastic",
+    "source": "The Sims soundtrack",
+    "alreadyFromDeezer": true
+   },
+   "output": {
+    "result": "Deezer preview",
+    "deezer": "Jerry Martin – SIMtastic (#864640932)"
+   },
+   "status": "ok"
+  },
+  {
+   "id": 195,
+   "t": 108587,
+   "phase": "validate",
+   "kind": "decision",
+   "name": "validate: Kirk Casey – Play It Sim",
+   "source": "app",
+   "input": {
+    "song": "Kirk Casey – Play It Sim",
+    "source": "The Sims soundtrack",
+    "alreadyFromDeezer": true
+   },
+   "output": {
+    "result": "Deezer preview",
+    "deezer": "Kirk Casey – Play It Sim (#864640912)"
+   },
+   "status": "ok"
+  },
+  {
+   "id": 196,
+   "t": 108587,
+   "phase": "validate",
+   "kind": "decision",
+   "name": "validate: Jerry Martin – The Club",
+   "source": "app",
+   "input": {
+    "song": "Jerry Martin – The Club",
+    "source": "The Sims soundtrack",
+    "alreadyFromDeezer": true
+   },
+   "output": {
+    "result": "Deezer preview",
+    "deezer": "Jerry Martin – The Club (#864640872)"
+   },
+   "status": "ok"
+  },
+  {
+   "id": 197,
+   "t": 108587,
+   "phase": "validate",
+   "kind": "decision",
+   "name": "validate: Jerry Martin – Let's Dance",
+   "source": "app",
+   "input": {
+    "song": "Jerry Martin – Let's Dance",
+    "source": "The Sims soundtrack",
+    "alreadyFromDeezer": true
+   },
+   "output": {
+    "result": "Deezer preview",
+    "deezer": "Jerry Martin – Let's Dance (#864640902)"
+   },
+   "status": "ok"
+  },
+  {
+   "id": 198,
+   "t": 108587,
+   "phase": "validate",
+   "kind": "decision",
+   "name": "validate: Kirk Casey – Dizzy Sim",
+   "source": "app",
+   "input": {
+    "song": "Kirk Casey – Dizzy Sim",
+    "source": "The Sims soundtrack",
+    "alreadyFromDeezer": true
+   },
+   "output": {
+    "result": "Deezer preview",
+    "deezer": "Kirk Casey – Dizzy Sim (#864640922)"
+   },
+   "status": "ok"
+  },
+  {
+   "id": 199,
+   "t": 108587,
+   "phase": "validate",
+   "kind": "decision",
+   "name": "validate: Jerry Martin – Going Out",
+   "source": "app",
+   "input": {
+    "song": "Jerry Martin – Going Out",
+    "source": "The Sims soundtrack",
+    "alreadyFromDeezer": true
+   },
+   "output": {
+    "result": "Deezer preview",
+    "deezer": "Jerry Martin – Going Out (#864640862)"
+   },
+   "status": "ok"
+  },
+  {
+   "id": 200,
+   "t": 108587,
+   "phase": "validate",
+   "kind": "log",
+   "name": "8 of 8 checked candidates kept: 8 with Deezer/iTunes audio",
+   "source": "app"
+  },
+  {
+   "id": 201,
+   "t": 108587,
+   "phase": "top-up",
+   "kind": "phase",
+   "name": "top-up",
+   "source": "app",
+   "note": "Fill up to the target from Deezer playlists matching the topic"
+  },
+  {
+   "id": 202,
+   "t": 108587,
+   "phase": "top-up",
+   "kind": "call",
+   "name": "/search/playlist",
+   "source": "deezer",
+   "input": {
+    "path": "/search/playlist",
+    "q": "most popular video games from years 2000 to 2026 soundtrack",
+    "limit": "15"
+   },
+   "output": {
+    "count": 0,
+    "total": 0,
+    "items": []
+   },
+   "status": "ok",
+   "dur": 219
+  },
+  {
+   "id": 203,
+   "t": 108806,
+   "phase": "top-up",
+   "kind": "decision",
+   "name": "top-up",
+   "source": "app",
+   "input": {
+    "query": "most popular video games from years 2000 to 2026 soundtrack",
+    "need": 92
+   },
+   "output": {
+    "playlists": [],
+    "added": 0
+   }
+  },
+  {
+   "id": 204,
+   "t": 108806,
+   "phase": "rank",
+   "kind": "phase",
+   "name": "rank",
+   "source": "app",
+   "note": "Songs found by more sources first, then Deezer popularity"
+  },
+  {
+   "id": 205,
+   "t": 108806,
+   "phase": "rank",
+   "kind": "decision",
+   "name": "ranking",
+   "source": "app",
+   "output": [
+    "1. Jerry Martin – Cab Ride (sources: 1, Deezer rank: 111491)",
+    "2. Jerry Martin – Smooth (sources: 1, Deezer rank: 102057)",
+    "3. Jerry Martin – SIMtastic (sources: 1, Deezer rank: 102057)",
+    "4. Kirk Casey – Play It Sim (sources: 1, Deezer rank: 99667)",
+    "5. Jerry Martin – The Club (sources: 1, Deezer rank: 92307)",
+    "6. Jerry Martin – Let's Dance (sources: 1, Deezer rank: 82725)",
+    "7. Kirk Casey – Dizzy Sim (sources: 1, Deezer rank: 80507)",
+    "8. Jerry Martin – Going Out (sources: 1, Deezer rank: 70575)"
+   ]
+  },
+  {
+   "id": 206,
+   "t": 108806,
+   "phase": "review",
+   "kind": "phase",
+   "name": "review",
+   "source": "app",
+   "note": "Gemma checks each entry against the verified facts"
+  },
+  {
+   "id": 207,
+   "t": 108806,
+   "phase": "review",
+   "kind": "log",
+   "name": "AI review: checking every entry against the category…",
+   "source": "app"
+  },
+  {
+   "id": 208,
+   "t": 108806,
+   "phase": "review",
+   "kind": "call",
+   "name": "chat",
+   "source": "gemma",
+   "input": {
+    "maxNewTokens": 160,
+    "temperature": 0,
+    "messages": [
+     "system: You check playlist entries for a music quiz. Reply with valid JSON only.",
+     "user: Category: \"most popular video games from years 2000 to 2026\"\nVerified facts:\nLooking for: video game soundtracks, genre: most, years: 2000–2000\nWorks in this category: The Sims (2000) – music by Jerry Martin, Marc Russo\n\nEntries:\n1. \"Cab Ride\" by Jerry Martin (from The Sims, 2000)\n2. \"Smooth\" by Jerry Martin (from The Sims, 2000)\n3. \"SIMtastic\" by Jerry Martin (from The Sims, 2000)\n4. \"Play It Sim\" by Kirk Casey (from The Sims, 2000)\n5. \"The Club\" by Jerry Martin (from The Sims, 2000)\n6. \"Let's Dance\" by Jerry Martin (from The Sims, 2000)\n7. \"Dizzy Sim\" by Kirk Casey (from The Sims, 2000)\n8. \"Going Out\" by Jerry Martin (from The Sims, 2000)\n\nWhich entries do NOT belong to this category? Reject an entry if it is from a different game/film/series, a different work that only shares a name, by an unrelated artist, or a cover/fan/remix version. Keep entries you are unsure about.\nReply as {\"reject\": [numbers], \"why\": {\"<number>\": \"short reason\"}}. If all fit, reply {\"reject\": []}."
+    ]
+   },
+   "output": "```json\n{\n  \"reject\": [],\n  \"why\": {\n    \"1\": \"The Sims\",\n    \"2\": \"The Sims\",\n    \"3\": \"The Sims\",\n    \"4\": \"The Sims\",\n    \"5\": \"The Sims\",\n    \"6\": \"The Sims\",\n    \"7\": \"The Sims\",\n    \"8\": \"The Sims\"\n  }\n}\n```",
+   "status": "ok",
+   "dur": 4239
+  },
+  {
+   "id": 209,
+   "t": 113045,
+   "phase": "review",
+   "kind": "decision",
+   "name": "AI review result",
+   "source": "gemma",
+   "input": {
+    "facts": "Looking for: video game soundtracks, genre: most, years: 2000–2000\nWorks in this category: The Sims (2000) – music by Jerry Martin, Marc Russo",
+    "entries": 8
+   },
+   "output": {
+    "rejected": [],
+    "ignoredBatches": 0
+   }
+  },
+  {
+   "id": 210,
+   "t": 113045,
+   "phase": "review",
+   "kind": "log",
+   "name": "AI review: all entries fit",
+   "source": "app"
+  },
+  {
+   "id": 211,
+   "t": 113045,
+   "phase": "years",
+   "kind": "phase",
+   "name": "years",
+   "source": "app",
+   "note": "Strong sources (work year, Wikidata, charts) → offline index / MusicBrainz → store dates (uncertain)"
+  },
+  {
+   "id": 212,
+   "t": 113047,
+   "phase": "save",
+   "kind": "phase",
+   "name": "save",
+   "source": "app"
+  },
+  {
+   "id": 213,
+   "t": 113049,
+   "phase": "save",
+   "kind": "decision",
+   "name": "year: Jerry Martin – Cab Ride",
+   "source": "app",
+   "input": {
+    "wikidata": null,
+    "work": 2000,
+    "musicbrainz": null,
+    "chart": null,
+    "itunes": null,
+    "deezer": null
+   },
+   "output": {
+    "year": 2000,
+    "source": "work",
+    "uncertain": false
+   }
+  },
+  {
+   "id": 214,
+   "t": 113049,
+   "phase": "save",
+   "kind": "decision",
+   "name": "year: Jerry Martin – Smooth",
+   "source": "app",
+   "input": {
+    "wikidata": null,
+    "work": 2000,
+    "musicbrainz": null,
+    "chart": null,
+    "itunes": null,
+    "deezer": null
+   },
+   "output": {
+    "year": 2000,
+    "source": "work",
+    "uncertain": false
+   }
+  },
+  {
+   "id": 215,
+   "t": 113049,
+   "phase": "save",
+   "kind": "decision",
+   "name": "year: Jerry Martin – SIMtastic",
+   "source": "app",
+   "input": {
+    "wikidata": null,
+    "work": 2000,
+    "musicbrainz": null,
+    "chart": null,
+    "itunes": null,
+    "deezer": null
+   },
+   "output": {
+    "year": 2000,
+    "source": "work",
+    "uncertain": false
+   }
+  },
+  {
+   "id": 216,
+   "t": 113049,
+   "phase": "save",
+   "kind": "decision",
+   "name": "year: Kirk Casey – Play It Sim",
+   "source": "app",
+   "input": {
+    "wikidata": null,
+    "work": 2000,
+    "musicbrainz": null,
+    "chart": null,
+    "itunes": null,
+    "deezer": null
+   },
+   "output": {
+    "year": 2000,
+    "source": "work",
+    "uncertain": false
+   }
+  },
+  {
+   "id": 217,
+   "t": 113049,
+   "phase": "save",
+   "kind": "decision",
+   "name": "year: Jerry Martin – The Club",
+   "source": "app",
+   "input": {
+    "wikidata": null,
+    "work": 2000,
+    "musicbrainz": null,
+    "chart": null,
+    "itunes": null,
+    "deezer": null
+   },
+   "output": {
+    "year": 2000,
+    "source": "work",
+    "uncertain": false
+   }
+  },
+  {
+   "id": 218,
+   "t": 113049,
+   "phase": "save",
+   "kind": "decision",
+   "name": "year: Jerry Martin – Let's Dance",
+   "source": "app",
+   "input": {
+    "wikidata": null,
+    "work": 2000,
+    "musicbrainz": null,
+    "chart": null,
+    "itunes": null,
+    "deezer": null
+   },
+   "output": {
+    "year": 2000,
+    "source": "work",
+    "uncertain": false
+   }
+  },
+  {
+   "id": 219,
+   "t": 113049,
+   "phase": "save",
+   "kind": "decision",
+   "name": "year: Kirk Casey – Dizzy Sim",
+   "source": "app",
+   "input": {
+    "wikidata": null,
+    "work": 2000,
+    "musicbrainz": null,
+    "chart": null,
+    "itunes": null,
+    "deezer": null
+   },
+   "output": {
+    "year": 2000,
+    "source": "work",
+    "uncertain": false
+   }
+  },
+  {
+   "id": 220,
+   "t": 113049,
+   "phase": "save",
+   "kind": "decision",
+   "name": "year: Jerry Martin – Going Out",
+   "source": "app",
+   "input": {
+    "wikidata": null,
+    "work": 2000,
+    "musicbrainz": null,
+    "chart": null,
+    "itunes": null,
+    "deezer": null
+   },
+   "output": {
+    "year": 2000,
+    "source": "work",
+    "uncertain": false
+   }
+  },
+  {
+   "id": 221,
+   "t": 113050,
+   "phase": "save",
+   "kind": "decision",
+   "name": "saved category",
+   "source": "app",
+   "output": {
+    "id": "e52c9a5f-d1a2-443d-a8aa-c7de863132a4",
+    "name": "most popular video games from years 2000 to 2026",
+    "songs": 8,
+    "withAudio": 8,
+    "printOnly": 0
+   }
+  },
+  {
+   "id": 222,
+   "t": 113050,
+   "phase": "save",
+   "kind": "log",
+   "name": "Saved “most popular video games from years 2000 to 2026” with 8 songs",
+   "source": "app"
+  },
+  {
+   "id": 223,
+   "t": 113050,
+   "phase": "done",
+   "kind": "phase",
+   "name": "done",
+   "source": "app"
+  }
+ ],
+ "droppedEvents": 0,
+ "id": 1
+}

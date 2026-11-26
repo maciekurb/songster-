@@ -1,0 +1,34 @@
+import { HashRouter, Route, Routes } from 'react-router-dom';
+import Home from './routes/Home';
+import Categories from './routes/Categories';
+import CreateCategory from './routes/CreateCategory';
+import CategoryDetail from './routes/CategoryDetail';
+import PlaySetup from './routes/PlaySetup';
+import Play from './routes/Play';
+import CardLink from './routes/CardLink';
+import Scan from './routes/Scan';
+import Print from './routes/Print';
+import Settings from './routes/Settings';
+import { BuildLogList, BuildLogView } from './routes/BuildLogs';
+
+export default function App() {
+  return (
+    <HashRouter>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/categories" element={<Categories />} />
+        <Route path="/categories/new" element={<CreateCategory />} />
+        <Route path="/categories/:id" element={<CategoryDetail />} />
+        <Route path="/play" element={<PlaySetup />} />
+        <Route path="/play/game" element={<Play />} />
+        <Route path="/c/:payload" element={<CardLink />} />
+        <Route path="/scan" element={<Scan />} />
+        <Route path="/print" element={<Print />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/logs" element={<BuildLogList />} />
+        <Route path="/logs/:id" element={<BuildLogView />} />
+        <Route path="*" element={<Home />} />
+      </Routes>
+    </HashRouter>
+  );
+}

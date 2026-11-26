@@ -1,0 +1,69 @@
+# Songster
+
+An installable PWA (iOS + Android + Desktop) for a music year-guessing party game. Play from printed QR cards, or with no cards at all — **100% client-side, zero AI downloads, no API keys required**.
+
+- **Print cards**: a duplex A4/Letter PDF of 6×6 cm cards. The front has a QR code with neon rings; the back has the artist, the year (big) and the title, colored by decade. Print double-sided, flip on the long edge, at 100% scale.
+- **Scan card**: the in-app camera scanner, or any phone camera, opens the card and plays the clip. Each card's data lives in its QR URL, so printed cards work on any phone.
+- **Play without cards**: mix any combination of categories + optional year range filter, play a clip (Deezer/iTunes 30 s previews, no ads, no login), then tap the card to flip and reveal the answer (with optional spoiler-redacted lyrics hint from LRCLIB and streaming links via Songlink).
+- **Human-curated playlist search & merge**: search Deezer playlists (or paste playlist links), select 1 or more across different themes (e.g. *Video game soundtracks* + *Movie soundtracks* + *Anime openings*), and merge them into a balanced deck with verified original release years.
+- **Topic search builder**: build categories deterministically from Wikidata, Wikipedia song tables, Billboard Year-End charts, Apple Top Charts RSS, and Deezer (e.g. *"Sci-fi movies"*, *"RPG PC games"*, *"Anime"*, *"80's songs"*, *"Polskie przeboje lat 90"*).
+
+## How categories are built (Zero-AI, no server, no API key)
+
+### 1. Playlist Search & Merge (Recommended)
+1. **Search & pick**: search Deezer's human-curated playlists across one or more queries (or paste a Deezer playlist URL/ID) and add as many as you want to the merge tray.
+2. **Balanced merge**: tracks without previews are skipped; duplicates across playlists are merged and promoted (multi-curator consensus); tracks are interleaved round-robin so mixed themes stay balanced, with an optional **max 1 song per artist** filter.
+3. **Original release years**: every song is checked against the offline MusicBrainz index first (instant) or the live MusicBrainz API, falling back to Deezer release dates (marked "year uncertain" if only store dates exist) so remasters never spoil the answer. Optional year filtering runs *after* original years are resolved.
+
+### 2. Deterministic Topic Search (`src/pipeline/`)
+1. **Plan**: rule-based prompt parser (`src/services/plan.ts`) or built-in `SearchPlan`.
+2. **Discover**: works or artists from Wikidata (genres, `P31` subclasses like anime TV series, franchises, studios), Wikipedia song tables, Billboard Year-End charts, Apple Top Charts RSS, and matching Deezer playlists.
+3. **Verify**: works are verified on Wikidata inside the requested year range; IMDb / Steam ids and Wikipedia article titles are fetched as join keys.
+4. **Popularity**: weighted percentile mix of Wikipedia pageviews (12 months), Wikidata sitelinks, offline IMDb votes / Steam owners, Deezer fans, and ListenBrainz listens.
+5. **Pick & Accept**: soundtrack tracks (prioritized by main-theme keywords + Deezer rank) or artist hits, verified playable on Deezer → iTunes → YouTube.
+6. **Years & Save**: original release years resolved and saved to IndexedDB (Dexie), with a full step-by-step build trace in **Build logs**.
+
+## Development
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+npm run dev:lan    # HTTPS LAN dev server on port 5443 (for testing on iPhone / Android)
+npm test           # unit & E2E tests (also writes test-output/cards.pdf)
+node scripts/check-pdf.mjs test-output/cards.pdf   # rasterize the PDF + decode every QR
+npm run build      # static site in dist/
+```
+
+## Offline MusicBrainz index (optional, recommended)
+
+The live MusicBrainz API allows about 1 request per second and often answers "busy" (503) to browser apps. A local index built from the [MusicBrainz database dump](https://data.metabrainz.org/pub/musicbrainz/data/fullexport/) (CC0) makes playlist year verification nearly instant:
+
+```sh
+python -I scripts/build-mb-index.py          # streams the latest ~7 GB dump; needs numpy, ~1 GB free disk
+python -I scripts/build-mb-index.py --file mbdump.tar.bz2   # or use a dump you already downloaded
+```
+
+The script writes small JSON shards to `public/mbdata/`:
+
+| Folder | Content | Sharded by |
+|---|---|---|
+| `y/` | ~500k most-released songs → original release year | artist |
+| `s/` | every soundtrack album → artist, year, tracklist | album title |
+| `c/` | composer → their soundtrack albums | artist |
+
+`public/mbdata/` is git-ignored; deploy it together with `dist/`.
+
+## Offline popularity indexes (optional)
+
+```sh
+python -I scripts/build-imdb-index.py     # IMDb datasets → public/imdb/ (votes, rating, year)
+python -I scripts/build-steam-index.py    # SteamSpy → public/steam/ (owners, reviews)
+```
+
+## Deploy
+
+`dist/` is a static site with hash routing and a relative base, so it works from any path (Cloudflare Pages, GitHub Pages, Netlify). HTTPS is required for the camera scanner and PWA installation. When printing, set **App address in QR codes** to the deployed URL.
+
+## Data sources
+
+Deezer API (playlist search, track previews), iTunes Search API (fallback previews), MusicBrainz (original release years & soundtrack tracklists), Wikipedia & Wikidata (works, years, composers, charts), Apple Marketing Tools RSS (current charts), LRCLIB (lyric hints), and Songlink (streaming links).

@@ -1,0 +1,256 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Page } from '../components/ui';
+import { db, type BuildLog } from '../db/schema';
+import { summarizeTrace, type TraceEvent, type TraceKind, type TraceSource } from '../services/trace';
+
+const SOURCE_STYLE: Record<string, { label: string; color: string; what: string }> = {
+  rules: { label: 'Rules', color: '#94a3b8', what: 'Prompt parsing in the app' },
+  pageviews: { label: 'Pageviews', color: '#d1d5db', what: 'Wikipedia pageviews (Wikimedia REST)' },
+  listenbrainz: { label: 'ListenBrainz', color: '#eb743b', what: 'ListenBrainz popularity API' },
+  'imdb-index': { label: 'IMDb index', color: '#f5c518', what: 'Offline IMDb votes index' },
+  'steam-index': { label: 'Steam index', color: '#66c0f4', what: 'Offline Steam / SteamSpy index' },
+  wikipedia: { label: 'Wikipedia', color: '#e5e7eb', what: 'Wikipedia API' },
+  wikidata: { label: 'Wikidata', color: '#22d3ee', what: 'Wikidata API / SPARQL' },
+  musicbrainz: { label: 'MusicBrainz', color: '#fb923c', what: 'Live MusicBrainz API' },
+  'mb-index': { label: 'MB index', color: '#facc15', what: 'Offline MusicBrainz index' },
+  'apple-rss': { label: 'Apple RSS', color: '#f43f5e', what: 'Apple Top Charts RSS' },
+  lrclib: { label: 'LRCLIB', color: '#34d399', what: 'LRCLIB lyrics API' },
+  deezer: { label: 'Deezer', color: '#ff2e88', what: 'Deezer API' },
+  itunes: { label: 'iTunes', color: '#f472b6', what: 'iTunes Search API' },
+  youtube: { label: 'YouTube', color: '#ef4444', what: 'YouTube Data API' },
+  searxng: { label: 'SearXNG', color: '#60a5fa', what: 'Web search' },
+  app: { label: 'App', color: '#64748b', what: 'App logic / decisions' },
+};
+
+const KIND_LABEL: Record<TraceKind, string> = { phase: 'Phase', call: 'Data call', decision: 'Decision', log: 'Log line' };
+
+function fmtMs(ms: number) {
+  return ms >= 60000 ? `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+}
+
+function SourceBadge({ source }: { source?: TraceSource }) {
+  const s = SOURCE_STYLE[source ?? 'app'] ?? SOURCE_STYLE.app;
+  return (
+    <span className="inline-block shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-black" style={{ background: s.color }} title={s.what}>
+      {s.label}
+    </span>
+  );
+}
+
+/** List of builds: all, or one category's. */
+export function BuildLogList() {
+  const [params] = useSearchParams();
+  const categoryId = params.get('category');
+  const logs = useLiveQuery(async () => {
+    const all = await db.buildLogs.orderBy('createdAt').reverse().toArray();
+    return all.filter((l) => !categoryId || l.categoryId === categoryId);
+  }, [categoryId]);
+  return (
+    <Page title={categoryId ? 'Build logs: category' : 'Build logs'} back={categoryId ? `/categories/${categoryId}` : '/settings'}>
+      {logs?.length === 0 && <p className="text-zinc-400">No builds recorded yet. Logs are saved for every category built from now on.</p>}
+      <ul className="flex flex-col gap-2">
+        {logs?.map((l) => (
+          <li key={l.id}>
+            <Link to={`/logs/${l.id}`} className="card-panel flex items-center gap-3 p-3">
+              <span className="text-xl">{l.outcome === 'ok' ? '✅' : l.outcome === 'cancelled' ? '⏹' : '❌'}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{l.categoryName || l.prompt}</span>
+                <span className="block truncate text-xs text-zinc-500">
+                  {new Date(l.createdAt).toLocaleString()} · {fmtMs(l.durationMs)} · {l.events.length} steps
+                  {l.stats ? ` · ${l.stats.songs} songs` : ''}
+                  {l.options.source === 'playlists' ? ' · playlists' : ''}
+                  {l.error ? ` · ${l.error}` : ''}
+                </span>
+              </span>
+              <span className="text-zinc-500">›</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Page>
+  );
+}
+
+/** One build: every phase, data-source call, AI tool call and decision with its input and output. */
+export function BuildLogView() {
+  const { id = '' } = useParams();
+  const log = useLiveQuery(() => db.buildLogs.get(Number(id)), [id]);
+  const [sources, setSources] = useState<Set<string>>(new Set());
+  const [kinds, setKinds] = useState<Set<TraceKind>>(new Set(['call', 'decision', 'log']));
+  const [query, setQuery] = useState('');
+  const [errorsOnly, setErrorsOnly] = useState(false);
+
+  const totals = useMemo(() => (log ? summarizeTrace(log.events) : {}), [log]);
+  const phases = useMemo(() => {
+    if (!log) return [];
+    const q = query.toLowerCase();
+    const out: { name: string; note?: string; t: number; events: TraceEvent[] }[] = [];
+    for (const e of log.events) {
+      if (e.kind === 'phase') {
+        out.push({ name: e.name, note: e.note, t: e.t, events: [] });
+        continue;
+      }
+      if (!out.length || out[out.length - 1].name !== e.phase) out.push({ name: e.phase, t: e.t, events: [] });
+      if (!kinds.has(e.kind)) continue;
+      if (sources.size && !sources.has(e.source ?? 'app')) continue;
+      if (errorsOnly && e.status !== 'error') continue;
+      if (q && !`${e.name} ${JSON.stringify(e.input ?? '')} ${JSON.stringify(e.output ?? '')} ${e.note ?? ''}`.toLowerCase().includes(q)) continue;
+      out[out.length - 1].events.push(e);
+    }
+    return out;
+  }, [log, sources, kinds, query, errorsOnly]);
+
+  if (log === undefined) return <Page title="Build log" back="/logs">{null}</Page>;
+  if (!log) return <Page title="Build log" back="/logs">This log no longer exists.</Page>;
+
+  const exportJson = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(log, null, 1)], { type: 'application/json' }));
+    a.download = `songster-build-${log.id}-${(log.categoryName || 'category').replace(/\W+/g, '-')}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const toggle = <T,>(set: Set<T>, v: T, apply: (s: Set<T>) => void) => {
+    const s = new Set(set);
+    if (s.has(v)) s.delete(v);
+    else s.add(v);
+    apply(s);
+  };
+  const shown = phases.reduce((n, p) => n + p.events.length, 0);
+  const filtering = !!query || sources.size > 0 || errorsOnly || kinds.size < 3;
+
+  return (
+    <Page title="Build log" back={log.categoryId ? `/logs?category=${log.categoryId}` : '/logs'} actions={<button className="text-sm text-neon-cyan" onClick={exportJson}>Export JSON</button>}>
+      <LogHeader log={log} />
+
+      <h2 className="mb-2 mt-5 text-sm font-semibold uppercase tracking-wider text-zinc-400">Data sources (tap to filter)</h2>
+      <div className="flex flex-wrap gap-2">
+        {Object.entries(totals)
+          .sort((a, b) => b[1].calls - a[1].calls)
+          .map(([src, t]) => (
+            <button
+              key={src}
+              onClick={() => toggle(sources, src, setSources)}
+              className={`card-panel flex items-center gap-2 px-2.5 py-1.5 text-xs ${sources.has(src) ? 'ring-2 ring-neon-cyan' : ''}`}
+              title={SOURCE_STYLE[src]?.what}
+            >
+              <SourceBadge source={src as TraceSource} />
+              <span>
+                {t.calls} calls · {fmtMs(t.ms)}
+                {t.errors ? <span className="text-neon-orange"> · {t.errors} errors</span> : null}
+              </span>
+            </button>
+          ))}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+        {(['call', 'decision', 'log'] as TraceKind[]).map((k) => (
+          <button key={k} onClick={() => toggle(kinds, k, setKinds)} className={`rounded-full border px-2.5 py-1 ${kinds.has(k) ? 'border-neon-cyan bg-neon-cyan/15' : 'border-line opacity-60'}`}>
+            {KIND_LABEL[k]}
+          </button>
+        ))}
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" className="accent-[#fb923c]" checked={errorsOnly} onChange={(e) => setErrorsOnly(e.target.checked)} />
+          errors only
+        </label>
+      </div>
+      <input className="input mt-3" placeholder="Search steps, inputs and outputs…" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <p className="mt-2 text-xs text-zinc-500">
+        {shown} of {log.events.filter((e) => e.kind !== 'phase').length} steps shown
+        {log.droppedEvents ? ` · ${log.droppedEvents} steps not recorded (log limit)` : ''}
+      </p>
+
+      <div className="mt-3 flex flex-col gap-2 pb-10">
+        {phases.map((p, i) => (
+          // While searching or filtering, open every phase that has matches (and hide empty ones).
+          (filtering ? p.events.length > 0 : true) && (
+          <details key={`${i}-${filtering}`} className="card-panel" open={filtering ? true : i < 3 && p.events.length < 40}>
+            <summary className="cursor-pointer select-none p-3">
+              <span className="font-semibold">{p.name}</span>
+              <span className="ml-2 text-xs text-zinc-500">
+                +{fmtMs(p.t)} · {p.events.length} steps
+              </span>
+              {p.note && <span className="mt-0.5 block text-xs text-zinc-400">{p.note}</span>}
+            </summary>
+            <ul className="flex flex-col border-t border-line">
+              {p.events.map((e) => (
+                <EventRow key={e.id} e={e} />
+              ))}
+            </ul>
+          </details>
+          )
+        ))}
+      </div>
+    </Page>
+  );
+}
+
+function LogHeader({ log }: { log: BuildLog }) {
+  return (
+    <div className="card-panel flex flex-col gap-1 p-4 text-sm">
+      <div className="text-base font-bold">{log.categoryName || log.prompt}</div>
+      <div className="text-zinc-400">
+        Prompt: <span className="text-zinc-200">“{log.prompt}”</span>
+      </div>
+      <div className="text-zinc-400">
+        {new Date(log.createdAt).toLocaleString()} · took {fmtMs(log.durationMs)} ·{' '}
+        <span className={log.outcome === 'ok' ? 'text-emerald-400' : 'text-neon-orange'}>{log.outcome}</span>
+        {log.error ? ` (${log.error})` : ''}
+      </div>
+      <div className="text-zinc-400">
+        Target {log.options.target} songs{log.options.source ? ` · ${log.options.source}` : ''}
+        {log.stats ? ` · ${log.stats.candidates} candidates → ${log.stats.songs} songs` : ''}
+      </div>
+      {log.categoryId && (
+        <Link to={`/categories/${log.categoryId}`} className="text-neon-cyan">
+          Open category →
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function EventRow({ e }: { e: TraceEvent }) {
+  const [open, setOpen] = useState(false);
+  const hasDetail = e.input !== undefined || e.output !== undefined || e.note;
+  const statusColor = e.status === 'error' ? 'text-neon-orange' : e.status === 'skipped' ? 'text-zinc-500' : e.status === 'empty' ? 'text-yellow-500' : 'text-emerald-400';
+  return (
+    <li className="border-b border-line/60 last:border-0">
+      <button className="flex w-full items-start gap-2 px-3 py-2 text-left text-xs hover:bg-panel2" onClick={() => hasDetail && setOpen((o) => !o)}>
+        <span className="w-12 shrink-0 tabular-nums text-zinc-600">+{fmtMs(e.t)}</span>
+        <SourceBadge source={e.source} />
+        <span className={`min-w-0 flex-1 ${e.kind === 'log' ? 'text-zinc-400' : 'text-zinc-200'}`}>
+          {e.kind === 'decision' ? '◆ ' : ''}
+          {e.name}
+          {e.note && !open && <span className="ml-1 text-neon-orange">– {e.note}</span>}
+        </span>
+        {e.status && <span className={`shrink-0 ${statusColor}`}>{e.status}</span>}
+        {e.dur !== undefined && <span className="w-12 shrink-0 text-right tabular-nums text-zinc-500">{fmtMs(e.dur)}</span>}
+        {hasDetail && <span className="shrink-0 text-zinc-600">{open ? '▾' : '▸'}</span>}
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 px-3 pb-3 text-[11px]">
+          <div className="text-zinc-500">
+            {KIND_LABEL[e.kind]} · {SOURCE_STYLE[e.source ?? 'app']?.what}
+          </div>
+          {e.input !== undefined && <Json label="Input" value={e.input} />}
+          {e.output !== undefined && <Json label="Output" value={e.output} />}
+          {e.note && <div className="text-neon-orange">Note: {e.note}</div>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Json({ label, value }: { label: string; value: unknown }) {
+  return (
+    <div>
+      <div className="mb-0.5 font-semibold text-zinc-400">{label}</div>
+      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/50 p-2 text-zinc-200">
+        {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
+      </pre>
+    </div>
+  );
+}

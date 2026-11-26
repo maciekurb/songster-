@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MiniCPM5">
+<meta name="theme-color" content="#0f1720">
+<title>MiniCPM5-2B on-device</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f9,#0f1720);--card:light-dark(#fff,#17212c);--ink:light-dark(#101820,#e8edf2);--mute:light-dark(#5b6875,#93a1af);--line:light-dark(#dde2e8,#26323f);--acc:#1f7aec;--me:light-dark(#e4efff,#1c3350);--warn:#d9822b;--bad:#d64545}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-left)) 24px;display:flex;flex-direction:column;gap:12px;min-height:100dvh}
+h1{font-size:22px;margin:4px 0 0;line-height:1.15}
+.sub{color:var(--mute);font-size:14px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select,textarea,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:10px}
+.bar>i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#status{font-size:14px;color:var(--mute);margin-top:8px;white-space:pre-wrap}
+#status.bad{color:var(--bad)}#status.warn{color:var(--warn)}
+#chat{flex:1;display:flex;flex-direction:column;gap:10px}
+.msg{padding:10px 12px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:92%}
+.u{align-self:flex-end;background:var(--me)}
+.a{align-self:flex-start;background:var(--card);border:1px solid var(--line)}
+.meta{font-size:12px;color:var(--mute);margin-top:6px}
+details.think{font-size:13px;color:var(--mute);margin-bottom:6px}
+details.think summary{cursor:pointer}
+.presets{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.presets button{flex:none;font-size:14px;min-height:36px;padding:0 12px;border-radius:18px}
+textarea{width:100%;min-height:76px;max-height:40vh;resize:vertical;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+label.opt{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mute)}
+select{min-height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 6px;font-size:16px}
+.sp{flex:1}
+.src{font-size:13px;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.src a{color:var(--acc);display:block;overflow-wrap:anywhere}
+.step{font-size:13px;color:var(--mute);font-style:italic}
+.empty{color:var(--mute);font-size:14px;text-align:center;padding:20px 0}
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>MiniCPM5-2B, running on this device</h1>
+    <p class="sub">WebGPU + Transformers.js · int4 model (~1.9 GB download, cached after first load). Nothing leaves your phone.</p>
+  </div>
+
+  <div class="card" id="loadCard">
+    <div class="row">
+      <button class="pri" id="loadBtn">Load model</button>
+      <span class="sp"></span>
+      <span class="sub" id="gpuInfo">Checking WebGPU…</span>
+    </div>
+    <div class="bar"><i id="prog"></i></div>
+    <div id="status">Use Wi-Fi, close other tabs/apps, keep this page open while it loads.</div>
+  </div>
+
+  <div id="chat"><div class="empty" id="empty">Load the model, then pick a test prompt or type your own.</div></div>
+
+  <div class="card">
+    <div class="presets" id="presets"></div>
+    <textarea id="inp" placeholder="Type a prompt…" disabled></textarea>
+    <div class="row" style="margin-top:8px">
+      <label class="opt"><input type="checkbox" id="web"> Web search</label>
+      <select id="wikiLang" aria-label="Wikipedia language"><option value="en">EN</option><option value="pl">PL</option></select>
+      <label class="opt"><input type="checkbox" id="think"> Think mode</label>
+      <label class="opt">Max tokens
+        <select id="maxTok"><option>128</option><option selected>384</option><option>768</option><option>1536</option></select>
+      </label>
+      <span class="sp"></span>
+      <button id="clearBtn" disabled>Clear</button>
+      <button id="stopBtn" disabled>Stop</button>
+      <button class="pri" id="sendBtn" disabled>Send</button>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+{
+const TJS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.2.0/dist/transformers.min.js";
+const MODEL = "Mike0021/MiniCPM5-2B-ONNX";
+const HISTORY = 6; // keep only the last few turns to save memory
+
+const PRESETS = [
+  ["Summarize", "Summarize in 3 bullet points: WebGPU is a new web API that gives web pages access to the device's GPU for graphics and general-purpose computation, making it possible to run AI models directly in the browser."],
+  ["Rewrite", 'Rewrite this to sound friendlier: "Send me the file today."'],
+  ["Games list", "List 10 famous PC games released between 2000 and 2010, with their release year."],
+  ["Playlist", "List 15 soundtrack songs from PC games released 2000–2010. Format: Game (year) – Song – Composer. Only include songs you are sure exist."],
+  ["Logic", "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much is the ball? Explain briefly."],
+  ["Polski", "Napisz krótki, zabawny wierszyk o kocie, który gra w gry komputerowe."]
+];
+
+const $ = id => document.getElementById(id);
+const els = {load:$("loadBtn"), prog:$("prog"), status:$("status"), gpu:$("gpuInfo"), chat:$("chat"), empty:$("empty"),
+  web:$("web"), lang:$("wikiLang"),
+  inp:$("inp"), send:$("sendBtn"), stop:$("stopBtn"), clear:$("clearBtn"), think:$("think"), max:$("maxTok"), presets:$("presets")};
+
+let T, tokenizer, model, stopper, busy = false;
+const history = [];
+
+function setStatus(t, cls = "") { els.status.textContent = t; els.status.className = cls; }
+function fmtMB(b) { return (b / 1048576).toFixed(0) + " MB"; }
+
+els.presets.innerHTML = PRESETS.map((p, i) => `<button data-i="${i}">${p[0]}</button>`).join("");
+els.presets.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  els.inp.value = PRESETS[+b.dataset.i][1];
+  if (model && !busy) send();
+});
+
+async function checkGPU() {
+  if (!navigator.gpu) { els.gpu.textContent = "No WebGPU"; setStatus("This browser has no WebGPU. On iPhone use Safari on iOS 26+; on Android use Chrome.", "bad"); els.load.disabled = true; return; }
+  try {
+    const a = await navigator.gpu.requestAdapter();
+    if (!a) throw new Error("no adapter");
+    const f16 = a.features.has("shader-f16");
+    els.gpu.textContent = f16 ? "WebGPU ✓ shader-f16 ✓" : "WebGPU ✓ shader-f16 ✗";
+    if (!f16) { setStatus("Your GPU lacks shader-f16, which this model needs.", "bad"); els.load.disabled = true; }
+  } catch (e) { els.gpu.textContent = "WebGPU error"; setStatus("WebGPU adapter unavailable: " + e.message, "bad"); }
+}
+checkGPU();
+
+async function load() {
+  els.load.disabled = true;
+  const t0 = performance.now();
+  try {
+    setStatus("Loading library…");
+    T = await import(TJS);
+    T.env.allowLocalModels = false;
+    const files = {};
+    const onProg = p => {
+      if (p.status === "progress" && p.total) {
+        files[p.file] = [p.loaded, p.total];
+        let l = 0, t = 0; for (const [a, b] of Object.values(files)) { l += a; t += b; }
+        els.prog.style.width = (100 * l / t).toFixed(1) + "%";
+        setStatus(`Downloading ${fmtMB(l)} / ${fmtMB(t)}`);
+      } else if (p.status === "ready") setStatus("Preparing model on GPU…");
+    };
+    tokenizer = await T.AutoTokenizer.from_pretrained(MODEL, {progress_callback: onProg});
+    model = await T.AutoModelForCausalLM.from_pretrained(MODEL, {dtype: "q4f16", device: "webgpu", progress_callback: onProg});
+    setStatus("Warming up…");
+    const warm = tokenizer.apply_chat_template([{role: "user", content: "Hi"}], {add_generation_prompt: true, return_dict: true, enable_thinking: false});
+    await model.generate({...warm, max_new_tokens: 1});
+    stopper = new T.InterruptableStoppingCriteria();
+    els.prog.style.width = "100%";
+    setStatus(`Ready in ${((performance.now() - t0) / 1000).toFixed(1)} s. Tip: keep chats short; Clear often.`);
+    els.load.textContent = "Loaded";
+    [els.inp, els.send, els.clear].forEach(x => x.disabled = false);
+    els.inp.focus();
+  } catch (e) {
+    console.error(e);
+    setStatus("Load failed: " + (e?.message || e) + "\nIf the page reloaded on its own, Safari ran out of memory.", "bad");
+    els.load.disabled = false;
+  }
+}
+
+function bubble(cls, text) {
+  els.empty.remove();
+  const d = document.createElement("div"); d.className = "msg " + cls;
+  if (text) d.textContent = text;
+  els.chat.appendChild(d); d.scrollIntoView({block: "end", behavior: "smooth"});
+  return d;
+}
+
+function splitThink(s) {
+  const o = s.indexOf("<think>");
+  if (o < 0) return {think: "", answer: s, open: false};
+  const c = s.indexOf("</think>", o);
+  if (c < 0) return {think: s.slice(o + 7), answer: s.slice(0, o), open: true};
+  return {think: s.slice(o + 7, c).trim(), answer: (s.slice(0, o) + s.slice(c + 8)).trim(), open: false};
+}
+
+function render(box, raw, meta, sources) {
+  const {think, answer, open} = splitThink(raw);
+  box.textContent = "";
+  if (think) {
+    const d = document.createElement("details"); d.className = "think"; d.open = open;
+    const s = document.createElement("summary"); s.textContent = open ? "Thinking…" : "Show reasoning";
+    const p = document.createElement("div"); p.textContent = think;
+    d.append(s, p); box.appendChild(d);
+  }
+  box.appendChild(document.createTextNode(answer || (open ? "" : "…")));
+  if (sources?.length) {
+    const d = document.createElement("div"); d.className = "src";
+    d.appendChild(document.createTextNode("Sources:"));
+    sources.forEach((x, i) => { const a = document.createElement("a"); a.href = x.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = `[${i + 1}] ${x.title}`; d.appendChild(a); });
+    box.appendChild(d);
+  }
+  if (meta) { const m = document.createElement("div"); m.className = "meta"; m.textContent = meta; box.appendChild(m); }
+}
+function step(box, t) { box.textContent = ""; const s = document.createElement("div"); s.className = "step"; s.textContent = t; box.appendChild(s); }
+
+const clean = s => s.replace(/<\|[^|>]*\|>|<\/s>/g, "");
+
+// ---- Web search (Wikipedia API: free, no key, allows browser requests) ----
+async function getJSON(url) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 12000);
+  try { const r = await fetch(url, {signal: c.signal}); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function makeQuery(text, lang) {
+  const msg = [{role: "user", content: `Turn this request into a short Wikipedia search query of 2 to 6 keywords${lang === "pl" ? " in Polish" : " in English"}. Reply with the query only.\n\nRequest: ${text}`}];
+  const inp = tokenizer.apply_chat_template(msg, {add_generation_prompt: true, return_dict: true, enable_thinking: false});
+  const out = await model.generate({...inp, max_new_tokens: 20, do_sample: false});
+  const n = inp.input_ids.dims.at(-1);
+  let q = clean(tokenizer.decode(out.slice(null, [n, null])[0], {skip_special_tokens: true}));
+  q = splitThink(q).answer.split("\n").map(x => x.trim()).find(Boolean) || "";
+  q = q.replace(/^(query|search)\s*:\s*/i, "").replace(/["“”'`*]/g, "").trim().slice(0, 90);
+  return q.length > 2 ? q : text.slice(0, 90);
+}
+async function wikiSearch(q, lang) {
+  const api = `https://${lang}.wikipedia.org/w/api.php?format=json&origin=*&`;
+  const j = await getJSON(api + "action=query&list=search&srlimit=3&srsearch=" + encodeURIComponent(q));
+  return (j.query?.search || []).map(x => x.title);
+}
+function pickText(full, words, budget) {
+  const paras = full.split(/\n+/).map(p => p.trim()).filter(p => p.length > 40 && !/^=+.*=+$/.test(p));
+  if (!paras.length) return "";
+  const score = p => { const l = p.toLowerCase(); return words.reduce((n, w) => n + (l.includes(w) ? 1 : 0), 0); };
+  const ranked = paras.slice(1).map((p, i) => [score(p), i + 1]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]);
+  const keep = [0]; let len = paras[0].length;
+  for (const [, i] of ranked) { if (len + paras[i].length > budget) continue; keep.push(i); len += paras[i].length; }
+  return keep.sort((a, b) => a - b).map(i => paras[i]).join("\n").slice(0, budget);
+}
+async function webSources(text, q, lang) {
+  let titles = await wikiSearch(q, lang);
+  if (!titles.length && q !== text) titles = await wikiSearch(text.slice(0, 120), lang);
+  const words = [...new Set((q + " " + text).toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || [])];
+  const api = `https://${lang}.wikipedia.org/w/api.php?format=json&origin=*&action=query&prop=extracts&explaintext=1&redirects=1&titles=`;
+  const pages = await Promise.all(titles.map(async t => {
+    try {
+      const j = await getJSON(api + encodeURIComponent(t));
+      const p = Object.values(j.query?.pages || {})[0];
+      const body = pickText(p?.extract || "", words, 1300);
+      return body ? {title: p.title, url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, "_"))}`, body} : null;
+    } catch { return null; }
+  }));
+  return pages.filter(Boolean);
+}
+
+async function send() {
+  const text = els.inp.value.trim();
+  if (!text || busy || !model) return;
+  busy = true; els.inp.value = "";
+  els.send.disabled = true; els.stop.disabled = false; els.clear.disabled = true;
+  bubble("u", text);
+  history.push({role: "user", content: text});
+  const box = bubble("a", "…");
+  let raw = "", n = 0, tFirst = 0, sources = [], note = "";
+  const t0 = performance.now();
+  try {
+    const msgs = history.slice(-HISTORY).map(m => ({...m}));
+    if (els.web.checked) {
+      const lang = els.lang.value;
+      step(box, "Writing a search query…");
+      const q = await makeQuery(text, lang);
+      step(box, `Searching Wikipedia (${lang}) for “${q}”…`);
+      try { sources = await webSources(text, q, lang); } catch (e) { note = " · search failed: " + (e.message || e); }
+      if (sources.length) {
+        const ctx = sources.map((s, i) => `[${i + 1}] ${s.title}\n${s.body}`).join("\n\n");
+        msgs[msgs.length - 1].content = `Answer the question using the web sources below. Cite them like [1]. If the sources do not contain the answer, say so, then answer from your own knowledge and mark that part as unverified.\n\nSources:\n${ctx}\n\nQuestion: ${text}`;
+        note = ` · searched “${q}”`;
+      } else if (!note) note = ` · no Wikipedia results for “${q}”`;
+      step(box, sources.length ? `Read ${sources.length} page(s). Answering…` : "No sources found. Answering from memory…");
+    }
+    const t1 = performance.now();
+    const inputs = tokenizer.apply_chat_template(msgs, {add_generation_prompt: true, return_dict: true, enable_thinking: els.think.checked});
+    const streamer = new T.TextStreamer(tokenizer, {skip_prompt: true, skip_special_tokens: false, callback_function: t => {
+      if (!tFirst) tFirst = performance.now();
+      n++; raw += t; render(box, clean(raw));
+      box.scrollIntoView({block: "end"});
+    }});
+    stopper.reset();
+    await model.generate({...inputs, max_new_tokens: +els.max.value, do_sample: true,
+      temperature: els.think.checked ? 0.9 : 0.7, top_p: 0.95, streamer, stopping_criteria: stopper});
+    const out = clean(raw);
+    const dt = (performance.now() - (tFirst || t1)) / 1000;
+    render(box, out, `${n} tokens · ${(n / Math.max(dt, .01)).toFixed(1)} tok/s · first token ${((tFirst - t1) / 1000).toFixed(2)} s${note}`, sources);
+    history.push({role: "assistant", content: splitThink(out).answer});
+  } catch (e) {
+    console.error(e);
+    render(box, clean(raw), "Error: " + (e?.message || e), sources);
+    history.pop();
+  }
+  busy = false; els.send.disabled = false; els.stop.disabled = true; els.clear.disabled = false;
+}
+
+els.load.addEventListener("click", load);
+els.send.addEventListener("click", send);
+els.stop.addEventListener("click", () => stopper?.interrupt());
+els.clear.addEventListener("click", () => { history.length = 0; els.chat.innerHTML = ""; els.chat.appendChild(els.empty); });
+els.inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send(); } });
+}
+</script>
+</body>
+</html>
