@@ -333,11 +333,11 @@ export function CardBackFace({ track }: { track: Pick<Track, 'artist' | 'title' 
         )}
       </div>
 
-      {/* Bottom: Song title + work */}
+      {/* Bottom: Song title + underlined work (game / movie / TV series) */}
       <div className="relative z-10 w-full">
         <div className="text-base font-bold italic leading-snug line-clamp-2">{track.title}</div>
         {track.work && (
-          <div className="mt-1 inline-block max-w-full truncate rounded-full bg-black/15 px-2.5 py-0.5 text-xs font-semibold">
+          <div className="mt-1.5 inline-block max-w-full truncate rounded-full bg-black/15 px-3 py-0.5 text-xs font-bold underline decoration-black/75 decoration-2 underline-offset-2">
             {track.work}
           </div>
         )}

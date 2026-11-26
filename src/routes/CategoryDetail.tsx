@@ -355,7 +355,12 @@ export default function CategoryDetail() {
                       <span className="block truncate text-sm font-semibold text-white">{tr.title}</span>
                       <span className="block truncate text-xs text-zinc-400">
                         {tr.artist}
-                        {tr.work ? ` · ${tr.work}` : ''}
+                        {tr.work ? (
+                          <>
+                            {' · '}
+                            <span className="underline decoration-zinc-500 underline-offset-2">{tr.work}</span>
+                          </>
+                        ) : null}
                       </span>
                     </button>
                     <div className="flex shrink-0 items-center gap-1.5">
@@ -403,6 +408,7 @@ function TrackEditor({
   const { t } = useI18n();
   const [artist, setArtist] = useState(track.artist);
   const [title, setTitle] = useState(track.title);
+  const [work, setWork] = useState(track.work ?? '');
   const [year, setYear] = useState(track.year ? String(track.year) : '');
   const [yt, setYt] = useState(track.youtubeId ?? '');
   const ytId = yt ? parseYouTubeId(yt) : null;
@@ -412,6 +418,7 @@ function TrackEditor({
     await db.tracks.update(track.id, {
       artist: artist.trim(),
       title: title.trim(),
+      work: work.trim() || undefined,
       ...(y && y !== track.year ? { year: y, yearSource: 'manual' as const, yearUncertain: false } : {}),
       youtubeId: ytId ?? undefined,
     });
@@ -431,6 +438,7 @@ function TrackEditor({
         />
       </div>
       <input className="input text-sm" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('detail.editTitle')} />
+      <input className="input text-sm" value={work} onChange={(e) => setWork(e.target.value)} placeholder={t('detail.editWork')} />
       <div className="flex gap-2">
         <input className="input flex-1 text-sm" value={yt} onChange={(e) => setYt(e.target.value)} placeholder={t('detail.editYt')} />
         <a

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -6,6 +6,8 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Filter,
+  Heart,
   ListMusic,
   Loader2,
   Music2,
@@ -21,12 +23,97 @@ import { BUILTIN_CATEGORIES } from '../data/builtinCategories';
 import { getSettings, type Settings } from '../db/schema';
 import { useI18n, type TranslationKey } from '../lib/i18n';
 import { Cancelled } from '../lib/net';
+import { cleanTrackTitle, extractWorkFromTrack, fuzzyScore } from '../lib/normalize';
 import { useWakeLock } from '../lib/useWakeLock';
 import { buildCategory, importDeezerPlaylists, type BuildProgress } from '../pipeline';
-import { getPlaylist, parsePlaylistId, searchPlaylists, type DzPlaylist } from '../sources/deezer';
+import { getPlaylist, parsePlaylistId, playlistTracks, searchPlaylistsRich, type DzPlaylist, type DzTrack } from '../sources/deezer';
 
 const PLAYLIST_PHASES = ['playlists', 'years', 'save'] as const;
 const TOPIC_PHASES = ['plan', 'search', 'popularity', 'validate', 'years', 'save'] as const;
+
+type PlaylistSort = 'fans' | 'tracks' | 'relevance';
+
+/** Extract 4–6 recognizable works (games/movies/series) or top artists from a playlist's tracks. */
+function summarizeInside(tracks?: DzTrack[]): string[] {
+  if (!tracks?.length) return [];
+  const works: string[] = [];
+  const seenW = new Set<string>();
+  const artists: string[] = [];
+  const seenA = new Set<string>();
+  for (const t of tracks) {
+    const w = extractWorkFromTrack(t.title, t.album?.title);
+    if (w) {
+      const k = w.toLowerCase();
+      if (!seenW.has(k)) {
+        seenW.add(k);
+        works.push(w);
+      }
+    }
+    const ak = t.artist.name.toLowerCase();
+    if (!seenA.has(ak)) {
+      seenA.add(ak);
+      artists.push(t.artist.name);
+    }
+  }
+  return (works.length >= 2 ? works : artists).slice(0, 6);
+}
+
+/** Build a searchable text blob combining playlist title, curator, and all hydrated tracks/albums/works. */
+function playlistHaystack(p: DzPlaylist): string {
+  const parts = [p.title, p.user?.name ?? ''];
+  if (p.sampleTracks) {
+    for (const t of p.sampleTracks) {
+      parts.push(t.title, t.artist.name, t.album?.title ?? '');
+    }
+  }
+  return parts.join(' ');
+}
+
+/** Match comma-separated OR multi-word fuzzy terms against a playlist and return matched snippets. */
+function matchPlaylistFilter(p: DzPlaylist, filter: string): { score: number; matchedItems: string[] } {
+  const trimmed = filter.trim();
+  if (!trimmed) return { score: 1, matchedItems: [] };
+  const terms = trimmed.includes(',')
+    ? trimmed
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [trimmed];
+
+  const hay = playlistHaystack(p);
+  let bestOrSum = 0;
+  let hits = 0;
+  for (const term of terms) {
+    const s = fuzzyScore(term, hay);
+    if (s >= 0.65) {
+      hits++;
+      bestOrSum += s;
+    }
+  }
+  if (!hits) return { score: 0, matchedItems: [] };
+
+  // Highlight specific matching games/movies/songs found inside this playlist.
+  const matchedItems: string[] = [];
+  const seen = new Set<string>();
+  if (p.sampleTracks) {
+    for (const t of p.sampleTracks) {
+      const w = extractWorkFromTrack(t.title, t.album?.title);
+      const label = w || `${t.artist.name} – ${cleanTrackTitle(t.title_short ?? t.title)}`;
+      const blob = `${t.title} ${t.artist.name} ${t.album?.title ?? ''}`;
+      if (terms.some((term) => fuzzyScore(term, blob) >= 0.7)) {
+        const k = label.toLowerCase();
+        if (!seen.has(k)) {
+          seen.add(k);
+          matchedItems.push(label);
+          if (matchedItems.length >= 5) break;
+        }
+      }
+    }
+  }
+  // Multi-term comma queries ("witcher, diablo, cyberpunk") reward playlists matching MORE of your wishlist.
+  const score = hits + bestOrSum / terms.length;
+  return { score, matchedItems };
+}
 
 export default function CreateCategory() {
   const nav = useNavigate();
@@ -39,14 +126,25 @@ export default function CreateCategory() {
 
   // Playlist search & merge state
   const [plQuery, setPlQuery] = useState('');
+  const [activeQuery, setActiveQuery] = useState('');
   const [plSearching, setPlSearching] = useState(false);
+  const [plLoadingMore, setPlLoadingMore] = useState(false);
+  const [plHydrateStatus, setPlHydrateStatus] = useState<{ done: number; total: number } | null>(null);
+  const [plTotal, setPlTotal] = useState(0);
+  const [plNextIndex, setPlNextIndex] = useState(0);
   const [plSearchError, setPlSearchError] = useState<string | null>(null);
   const [plResults, setPlResults] = useState<DzPlaylist[]>([]);
+  const [plSort, setPlSort] = useState<PlaylistSort>('fans');
+  const [plFilter, setPlFilter] = useState('');
+  const [peekId, setPeekId] = useState<number | null>(null);
+  const [peekTracks, setPeekTracks] = useState<Record<number, DzTrack[]>>({});
+  const [peekLoading, setPeekLoading] = useState<number | null>(null);
   const [selected, setSelected] = useState<DzPlaylist[]>([]);
   const [onePerArtist, setOnePerArtist] = useState(true);
   const [yearFrom, setYearFrom] = useState('');
   const [yearTo, setYearTo] = useState('');
   const [configSheetOpen, setConfigSheetOpen] = useState(false);
+  const searchAbort = useRef<AbortController | null>(null);
 
   // Shared / topic builder state
   const [prompt, setPrompt] = useState(initialPrompt);
@@ -74,36 +172,158 @@ export default function CreateCategory() {
   useEffect(() => {
     if (showRawLogs) logEnd.current?.scrollIntoView({ block: 'end' });
   }, [logs, showRawLogs]);
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(
+    () => () => {
+      abort.current?.abort();
+      searchAbort.current?.abort();
+    },
+    [],
+  );
 
   const searchForPlaylists = async (qOverride?: string) => {
     const q = (qOverride ?? plQuery).trim();
     if (!q) return;
     if (qOverride !== undefined) setPlQuery(qOverride);
+    searchAbort.current?.abort();
+    const ctrl = new AbortController();
+    searchAbort.current = ctrl;
+
+    setActiveQuery(q);
     setPlSearching(true);
     setPlSearchError(null);
+    setPlHydrateStatus(null);
+    setPeekId(null);
+
     try {
       const directId = parsePlaylistId(q);
       if (directId) {
         const pl = (await getPlaylist(directId)) ?? { id: directId, title: `Deezer playlist #${directId}`, nb_tracks: 0 };
         setSelected((cur) => (cur.some((x) => x.id === pl.id) ? cur : [...cur, pl]));
         setPlResults([pl]);
+        setPlTotal(1);
+        setPlNextIndex(1);
         setPlQuery('');
       } else {
-        const hits = (await searchPlaylists(q, 20)).filter((p) => p.nb_tracks > 0);
-        setPlResults(hits);
-        if (!hits.length) setPlSearchError(t('create.noResults', { q }));
+        const { items, total } = await searchPlaylistsRich(q, {
+          pages: 2,
+          enrichLimit: 40,
+          signal: ctrl.signal,
+          onUpdate: (updated, meta) => {
+            if (ctrl.signal.aborted) return;
+            setPlResults(updated);
+            setPlTotal(meta.total);
+            setPlNextIndex(100);
+            setPlSearching(false);
+            setPlHydrateStatus(meta.hydratedCount < meta.enrichTotal ? { done: meta.hydratedCount, total: meta.enrichTotal } : null);
+          },
+        });
+        if (!ctrl.signal.aborted && !items.length) {
+          setPlSearchError(t('create.noResults', { q }));
+        }
+        if (!ctrl.signal.aborted) setPlTotal(total);
       }
     } catch (e) {
-      setPlSearchError(e instanceof Error ? e.message : String(e));
+      if (!ctrl.signal.aborted) setPlSearchError(e instanceof Error ? e.message : String(e));
     } finally {
-      setPlSearching(false);
+      if (!ctrl.signal.aborted) {
+        setPlSearching(false);
+        setPlHydrateStatus(null);
+      }
+    }
+  };
+
+  const loadMorePlaylists = async () => {
+    if (!activeQuery || plLoadingMore) return;
+    setPlLoadingMore(true);
+    const ctrl = new AbortController();
+    searchAbort.current = ctrl;
+    try {
+      const { items } = await searchPlaylistsRich(activeQuery, {
+        startIndex: plNextIndex,
+        pages: 1,
+        enrichLimit: 24,
+        signal: ctrl.signal,
+        onUpdate: (more, meta) => {
+          if (ctrl.signal.aborted) return;
+          setPlResults((cur) => {
+            const byId = new Map(cur.map((x) => [x.id, x]));
+            more.forEach((m) => byId.set(m.id, { ...(byId.get(m.id) ?? m), ...m }));
+            return [...byId.values()];
+          });
+          setPlHydrateStatus(meta.hydratedCount < meta.enrichTotal ? { done: meta.hydratedCount, total: meta.enrichTotal } : null);
+        },
+      });
+      if (!ctrl.signal.aborted && items.length) setPlNextIndex((i) => i + 50);
+    } finally {
+      if (!ctrl.signal.aborted) {
+        setPlLoadingMore(false);
+        setPlHydrateStatus(null);
+      }
+    }
+  };
+
+  const togglePeek = async (pl: DzPlaylist) => {
+    if (peekId === pl.id) {
+      setPeekId(null);
+      return;
+    }
+    setPeekId(pl.id);
+    if (peekTracks[pl.id]?.length || pl.sampleTracks?.length) return;
+    setPeekLoading(pl.id);
+    try {
+      const detail = await getPlaylist(pl.id);
+      if (detail) {
+        setPlResults((cur) => cur.map((x) => (x.id === pl.id ? { ...x, ...detail } : x)));
+        if (detail.sampleTracks?.length) {
+          setPeekTracks((cur) => ({ ...cur, [pl.id]: detail.sampleTracks! }));
+          return;
+        }
+      }
+      const list = await playlistTracks(pl.id, 100);
+      setPeekTracks((cur) => ({ ...cur, [pl.id]: list }));
+    } finally {
+      setPeekLoading((cur) => (cur === pl.id ? null : cur));
+    }
+  };
+
+  const loadAllPeekTracks = async (plId: number) => {
+    setPeekLoading(plId);
+    try {
+      const list = await playlistTracks(plId, 200);
+      setPeekTracks((cur) => ({ ...cur, [plId]: list }));
+    } finally {
+      setPeekLoading((cur) => (cur === plId ? null : cur));
     }
   };
 
   const togglePlaylist = (pl: DzPlaylist) => {
     setSelected((cur) => (cur.some((x) => x.id === pl.id) ? cur.filter((x) => x.id !== pl.id) : [...cur, pl]));
   };
+
+  // Apply client-side fuzzy filter (matches playlist titles + songs/games/movies inside) and sort by likes/popularity.
+  const displayedPlaylists = useMemo(() => {
+    const enriched = plResults
+      .map((p, idx) => {
+        const m = matchPlaylistFilter(p, plFilter);
+        const titleRel = activeQuery ? fuzzyScore(activeQuery, p.title) : 1;
+        return { p, idx, filterScore: m.score, matchedItems: m.matchedItems, titleRel };
+      })
+      .filter((x) => !plFilter.trim() || x.filterScore > 0);
+
+    enriched.sort((a, b) => {
+      if (plFilter.trim() && b.filterScore !== a.filterScore) return b.filterScore - a.filterScore;
+      if (plSort === 'fans') {
+        const fanDiff = (b.p.fans ?? -1) - (a.p.fans ?? -1);
+        if (fanDiff !== 0) return fanDiff;
+        const editorDiff = Number(/deezer/i.test(b.p.user?.name ?? '')) - Number(/deezer/i.test(a.p.user?.name ?? ''));
+        if (editorDiff !== 0) return editorDiff;
+        return b.p.nb_tracks - a.p.nb_tracks;
+      }
+      if (plSort === 'tracks') return b.p.nb_tracks - a.p.nb_tracks || (b.p.fans ?? 0) - (a.p.fans ?? 0);
+      return b.titleRel - a.titleRel || (b.p.fans ?? 0) - (a.p.fans ?? 0) || a.idx - b.idx;
+    });
+    return enriched;
+  }, [plResults, plFilter, plSort, activeQuery]);
 
   const suggestedName =
     name.trim() ||
@@ -118,6 +338,7 @@ export default function CreateCategory() {
 
   const runPlaylists = async () => {
     if (!selected.length) return;
+    searchAbort.current?.abort();
     setConfigSheetOpen(false);
     setBuildMode('playlists');
     setRunning(true);
@@ -454,67 +675,236 @@ export default function CreateCategory() {
 
                 {/* Search Results */}
                 {plResults.length > 0 && (
-                  <div className="flex flex-col gap-2.5">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                      {t('create.resultsHeader', { n: plResults.length })}
-                    </span>
-                    <div className="flex flex-col gap-2">
-                      {plResults.map((p) => {
+                  <div className="flex flex-col gap-3">
+                    {/* Header + sort selector */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                        {t('create.resultsShown', { shown: displayedPlaylists.length, loaded: plResults.length })}
+                        {plTotal > plResults.length ? ` ${t('create.resultsTotal', { total: plTotal })}` : ''}
+                      </span>
+                      <select
+                        className="input w-auto py-1.5 pl-3 pr-7 text-xs"
+                        value={plSort}
+                        onChange={(e) => setPlSort(e.target.value as PlaylistSort)}
+                      >
+                        <option value="fans">{t('create.sortFans')}</option>
+                        <option value="tracks">{t('create.sortTracks')}</option>
+                        <option value="relevance">{t('create.sortRelevance')}</option>
+                      </select>
+                    </div>
+
+                    {/* Live hydration banner */}
+                    {plHydrateStatus && (
+                      <div className="flex items-center gap-2 rounded-xl border border-neon-cyan/25 bg-neon-cyan/10 px-3 py-2 text-xs text-neon-cyan">
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                        <span>{t('create.hydrating', { done: plHydrateStatus.done, total: plHydrateStatus.total })}</span>
+                      </div>
+                    )}
+
+                    {/* Client-side fuzzy filter (title + inside games/movies/artists/songs) */}
+                    <div className="relative">
+                      <Filter className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+                      <input
+                        className="input pl-9 pr-9 py-2 text-xs"
+                        placeholder={t('create.filterPlaceholder')}
+                        value={plFilter}
+                        onChange={(e) => setPlFilter(e.target.value)}
+                      />
+                      {plFilter && (
+                        <button
+                          type="button"
+                          onClick={() => setPlFilter('')}
+                          aria-label={t('common.close')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-zinc-400 hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Playlist cards */}
+                    <div className="flex flex-col gap-2.5">
+                      {displayedPlaylists.map(({ p, matchedItems }) => {
                         const picked = selected.some((x) => x.id === p.id);
+                        const isPeeking = peekId === p.id;
+                        const tracks = peekTracks[p.id] ?? p.sampleTracks ?? [];
+                        const insideSummary = summarizeInside(tracks);
+                        const hasFans = typeof p.fans === 'number';
                         return (
-                          <button
+                          <div
                             key={p.id}
-                            type="button"
-                            onClick={() => togglePlaylist(p)}
-                            className={`card-panel flex items-center gap-3 p-2.5 text-left transition cursor-pointer ${
+                            className={`card-panel overflow-hidden transition ${
                               picked
                                 ? 'border-neon-pink/60 bg-neon-pink/12'
-                                : 'hover:border-white/[0.16] hover:bg-white/[0.04]'
+                                : 'hover:border-white/[0.16]'
                             }`}
                           >
-                            {p.picture_small || p.picture_medium ? (
-                              <img
-                                src={p.picture_small || p.picture_medium}
-                                alt=""
-                                className="h-12 w-12 shrink-0 rounded-xl object-cover shadow"
-                                loading="lazy"
-                              />
-                            ) : (
-                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-zinc-400">
-                                <Music2 className="h-5 w-5" />
+                            <div className="flex items-start gap-3 p-3">
+                              {p.picture_small || p.picture_medium ? (
+                                <img
+                                  src={p.picture_small || p.picture_medium}
+                                  alt=""
+                                  className="h-12 w-12 shrink-0 rounded-xl object-cover shadow"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-zinc-400">
+                                  <Music2 className="h-5 w-5" />
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-sm font-semibold text-white">{p.title}</div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-400">
+                                  {hasFans ? (
+                                    <span
+                                      className={`inline-flex items-center gap-1 font-medium tabular-nums ${
+                                        (p.fans ?? 0) > 0 ? 'text-neon-cyan' : 'text-zinc-500'
+                                      }`}
+                                    >
+                                      <Heart className="h-3 w-3 fill-current" />
+                                      {(p.fans ?? 0).toLocaleString()}
+                                    </span>
+                                  ) : plHydrateStatus ? (
+                                    <span className="inline-flex items-center gap-1 text-zinc-500">
+                                      <Heart className="h-3 w-3" />…
+                                    </span>
+                                  ) : null}
+                                  <span>{t('create.tracksCount', { n: p.nb_tracks })}</span>
+                                  {p.user?.name && (
+                                    <span className="truncate">{t('create.byUser', { name: p.user.name })}</span>
+                                  )}
+                                </div>
+                                {matchedItems.length > 0 ? (
+                                  <div className="mt-1 truncate text-[11px] font-medium text-emerald-300">
+                                    {t('create.matchesLabel', { items: matchedItems.join(', ') })}
+                                  </div>
+                                ) : insideSummary.length > 0 ? (
+                                  <div className="mt-1 truncate text-[11px] text-zinc-400">
+                                    {t('create.insideLabel', { items: insideSummary.join(' · ') })}
+                                  </div>
+                                ) : null}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => togglePlaylist(p)}
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                                  picked
+                                    ? 'bg-neon-pink text-white'
+                                    : 'border border-white/[0.12] bg-white/[0.04] text-zinc-200 hover:border-neon-pink/50 hover:bg-neon-pink/15'
+                                }`}
+                              >
+                                {picked ? (
+                                  <>
+                                    <Check className="h-3.5 w-3.5" />
+                                    {t('create.added')}
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus className="h-3.5 w-3.5" />
+                                    {t('create.add')}
+                                  </>
+                                )}
+                              </button>
+                            </div>
+
+                            {/* Peek inside footer */}
+                            <div className="border-t border-white/[0.06] bg-white/[0.02] px-3 py-1.5">
+                              <button
+                                type="button"
+                                onClick={() => togglePeek(p)}
+                                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 transition hover:text-neon-cyan cursor-pointer"
+                              >
+                                {isPeeking ? (
+                                  <>
+                                    <ChevronUp className="h-3.5 w-3.5" />
+                                    {t('create.hideTracks')}
+                                  </>
+                                ) : (
+                                  <>
+                                    <ChevronDown className="h-3.5 w-3.5" />
+                                    {t('create.peekTracks', { n: p.nb_tracks })}
+                                  </>
+                                )}
+                              </button>
+                            </div>
+
+                            {/* Expanded tracklist drawer */}
+                            {isPeeking && (
+                              <div className="border-t border-white/[0.06] bg-black/35 px-3 py-2.5 text-xs">
+                                {peekLoading === p.id && !tracks.length ? (
+                                  <div className="flex items-center gap-2 py-2 text-zinc-400">
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-neon-cyan" />
+                                    <span>{t('create.loadingTracks')}</span>
+                                  </div>
+                                ) : tracks.length > 0 ? (
+                                  <>
+                                    <ol className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
+                                      {tracks.map((tr, i) => {
+                                        const work = extractWorkFromTrack(tr.title, tr.album?.title);
+                                        const cleanTitle = cleanTrackTitle(tr.title_short ?? tr.title);
+                                        return (
+                                          <li key={`${tr.id}-${i}`} className="flex items-baseline gap-2 leading-snug">
+                                            <span className="w-5 shrink-0 text-right text-[10px] tabular-nums text-zinc-500">
+                                              {i + 1}.
+                                            </span>
+                                            <span className="min-w-0 flex-1 text-zinc-200">
+                                              <span className="font-medium text-white">{cleanTitle}</span>
+                                              <span className="text-zinc-400"> · {tr.artist.name}</span>
+                                              {work && (
+                                                <span className="ml-1.5 text-neon-cyan underline decoration-neon-cyan/70 underline-offset-2">
+                                                  {work}
+                                                </span>
+                                              )}
+                                            </span>
+                                          </li>
+                                        );
+                                      })}
+                                    </ol>
+                                    {p.nb_tracks > tracks.length && (
+                                      <button
+                                        type="button"
+                                        disabled={peekLoading === p.id}
+                                        onClick={() => loadAllPeekTracks(p.id)}
+                                        className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-neon-cyan hover:underline disabled:opacity-50 cursor-pointer"
+                                      >
+                                        {peekLoading === p.id && <Loader2 className="h-3 w-3 animate-spin" />}
+                                        {t('create.loadMoreTracks', { shown: tracks.length, total: p.nb_tracks })}
+                                      </button>
+                                    )}
+                                  </>
+                                ) : (
+                                  <div className="py-1 text-zinc-500">{t('create.noPreviewTracks')}</div>
+                                )}
                               </div>
                             )}
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold text-white">{p.title}</span>
-                              <span className="block truncate text-xs text-zinc-400">
-                                {t('create.tracksCount', { n: p.nb_tracks })}
-                                {p.user?.name ? ` · ${t('create.byUser', { name: p.user.name })}` : ''}
-                                {p.fans ? ` · ${t('create.fansCount', { n: p.fans.toLocaleString() })}` : ''}
-                              </span>
-                            </span>
-                            <span
-                              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                                picked
-                                  ? 'bg-neon-pink text-white'
-                                  : 'border border-white/[0.12] bg-white/[0.04] text-zinc-200'
-                              }`}
-                            >
-                              {picked ? (
-                                <>
-                                  <Check className="h-3.5 w-3.5" />
-                                  {t('create.added')}
-                                </>
-                              ) : (
-                                <>
-                                  <Plus className="h-3.5 w-3.5" />
-                                  {t('create.add')}
-                                </>
-                              )}
-                            </span>
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
+
+                    {displayedPlaylists.length === 0 && plFilter.trim() && (
+                      <p className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 text-center text-xs text-zinc-400">
+                        {t('create.noFilterMatches', { q: plFilter })}
+                      </p>
+                    )}
+
+                    {plResults.length < plTotal && activeQuery && (
+                      <button
+                        type="button"
+                        disabled={plLoadingMore}
+                        onClick={loadMorePlaylists}
+                        className="btn-ghost w-full py-2.5 text-xs"
+                      >
+                        {plLoadingMore ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            {t('create.loadingMore')}
+                          </>
+                        ) : (
+                          t('create.loadMore', { loaded: plResults.length, total: plTotal })
+                        )}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
