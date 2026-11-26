@@ -1,4 +1,5 @@
-import { HashRouter, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from './components/Feedback';
 import { I18nProvider } from './lib/i18n';
 import Categories from './routes/Categories';
@@ -12,11 +13,20 @@ import Print from './routes/Print';
 import Settings from './routes/Settings';
 import { BuildLogList, BuildLogView } from './routes/BuildLogs';
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 export default function App() {
   return (
     <I18nProvider>
       <FeedbackProvider>
         <HashRouter>
+          <ScrollToTop />
           <Routes>
             <Route path="/" element={<PlaySetup />} />
             <Route path="/categories" element={<Categories />} />

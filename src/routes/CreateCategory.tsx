@@ -581,7 +581,7 @@ export default function CreateCategory() {
             <button
               type="button"
               onClick={() => setTab('playlists')}
-              className={`card-panel flex items-start gap-3 p-3.5 text-left transition cursor-pointer ${
+              className={`card-panel flex min-w-0 items-start gap-3 p-3.5 text-left transition cursor-pointer ${
                 tab === 'playlists'
                   ? 'border-neon-pink/60 bg-gradient-to-br from-neon-pink/15 to-transparent shadow-[0_0_24px_-12px_rgba(255,46,136,0.8)]'
                   : 'hover:border-white/[0.15]'
@@ -603,7 +603,7 @@ export default function CreateCategory() {
             <button
               type="button"
               onClick={() => setTab('topic')}
-              className={`card-panel flex items-start gap-3 p-3.5 text-left transition cursor-pointer ${
+              className={`card-panel flex min-w-0 items-start gap-3 p-3.5 text-left transition cursor-pointer ${
                 tab === 'topic'
                   ? 'border-neon-purple/60 bg-gradient-to-br from-neon-purple/15 to-transparent shadow-[0_0_24px_-12px_rgba(168,85,247,0.8)]'
                   : 'hover:border-white/[0.15]'
@@ -626,13 +626,13 @@ export default function CreateCategory() {
           {tab === 'playlists' ? (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
               {/* Search & Results Column */}
-              <div className={`flex flex-col gap-4 lg:col-span-7 ${selected.length > 0 ? 'pb-20 lg:pb-0' : ''}`}>
+              <div className={`flex min-w-0 flex-col gap-4 lg:col-span-7 ${selected.length > 0 ? 'pb-20 lg:pb-0' : ''}`}>
                 <div className="flex flex-col gap-2.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                     {t('create.searchLabel')}
                   </label>
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
+                  <div className="flex min-w-0 gap-2">
+                    <div className="relative min-w-0 flex-1">
                       <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                       <input
                         className="input pl-10"
@@ -682,7 +682,7 @@ export default function CreateCategory() {
                         {plTotal > plResults.length ? ` ${t('create.resultsTotal', { total: plTotal })}` : ''}
                       </span>
                       <select
-                        className="input w-auto py-1.5 pl-3 pr-7 text-xs"
+                        className="input w-auto py-1.5 pl-3 pr-7"
                         value={plSort}
                         onChange={(e) => setPlSort(e.target.value as PlaylistSort)}
                       >
@@ -704,7 +704,7 @@ export default function CreateCategory() {
                     <div className="relative">
                       <Filter className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
                       <input
-                        className="input pl-9 pr-9 py-2 text-xs"
+                        className="input pl-9 pr-9 py-2"
                         placeholder={t('create.filterPlaceholder')}
                         value={plFilter}
                         onChange={(e) => setPlFilter(e.target.value)}

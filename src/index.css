@@ -22,8 +22,16 @@ body,
   color: #f4f4f7;
   font-family: var(--font-sans);
   overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  overflow-x: clip;
 }
 
 body {
@@ -36,7 +44,7 @@ body {
 }
 
 /* Prevent iOS Safari viewport auto-zoom when focusing inputs/selects */
-@media (max-width: 767px) {
+@media (max-width: 1024px), (pointer: coarse) {
   input:not([type="range"]):not([type="checkbox"]):not([type="file"]),
   select,
   textarea {

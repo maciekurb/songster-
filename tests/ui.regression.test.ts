@@ -231,10 +231,12 @@ describe('UI/UX regression suite (mobile viewport)', () => {
     }
   });
 
-  it('6. Creating a new deck does not auto-focus inputs or use sub-16px input font size (prevents mobile Safari zoom)', async () => {
+  it('6. Creating a new deck prevents mobile Safari/iOS zoom (viewport maximum-scale=1, touch-action, >=16px inputs, no autofocus, no horizontal overflow)', async () => {
     const page = await openApp('/categories/new', MOBILE_VIEWPORT, 2);
     try {
       const check = await page.evaluate(() => {
+        const vp = document.querySelector('meta[name="viewport"]')?.getAttribute('content') ?? '';
+        const bodyStyle = getComputedStyle(document.body);
         const activeTag = document.activeElement?.tagName ?? '';
         const fields = [...document.querySelectorAll('input:not([type="range"]):not([type="checkbox"]):not([type="file"]), select, textarea')];
         const tooSmall = fields
@@ -244,9 +246,20 @@ describe('UI/UX regression suite (mobile viewport)', () => {
             fontSize: parseFloat(getComputedStyle(el).fontSize),
           }))
           .filter((f) => f.fontSize < 16);
-        return { activeTag, tooSmall, fieldCount: fields.length };
+        return {
+          vp,
+          touchAction: bodyStyle.touchAction,
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          activeTag,
+          tooSmall,
+          fieldCount: fields.length,
+        };
       });
 
+      expect(check.vp).toMatch(/maximum-scale\s*=\s*1(\.0)?/);
+      expect(check.touchAction).toBe('manipulation');
+      expect(check.scrollWidth).toBeLessThanOrEqual(check.innerWidth);
       expect(check.activeTag).not.toBe('INPUT');
       expect(check.fieldCount).toBeGreaterThan(0);
       expect(check.tooSmall).toEqual([]);
