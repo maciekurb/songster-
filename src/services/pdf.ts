@@ -131,7 +131,12 @@ function drawBack(doc: jsPDF, x: number, y: number, size: number, t: Track, labe
   if (t.work) {
     doc.setFont('Inter', 'bold');
     const wk = fitText(doc, t.work, w, 1, 7, 5);
-    doc.text(wk.lines[0], cx, y + size - 5, { align: 'center' });
+    const workY = y + size - 5.2;
+    doc.text(wk.lines[0], cx, workY, { align: 'center' });
+    const textW = Math.min(w, doc.getTextWidth(wk.lines[0]));
+    doc.setDrawColor('#111111');
+    doc.setLineWidth(0.28);
+    doc.line(cx - textW / 2, workY + 0.9, cx + textW / 2, workY + 0.9);
   }
   doc.setFont('Inter', 'bold');
   doc.setFontSize(5);

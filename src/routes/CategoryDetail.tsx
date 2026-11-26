@@ -132,7 +132,12 @@ export default function CategoryDetail() {
                 <span className="block truncate font-semibold">{t.title}</span>
                 <span className="block truncate text-sm text-zinc-400">
                   {t.artist}
-                  {t.work ? ` · ${t.work}` : ''}
+                  {t.work ? (
+                    <>
+                      {' · '}
+                      <span className="underline decoration-zinc-500 underline-offset-2">{t.work}</span>
+                    </>
+                  ) : null}
                 </span>
               </button>
               {(t.yearUncertain || !t.year) && <span title="Year uncertain" className="text-neon-orange">⚠</span>}
@@ -172,6 +177,7 @@ export default function CategoryDetail() {
 function TrackEditor({ track, onRemove }: { track: Track; onRemove: () => void }) {
   const [artist, setArtist] = useState(track.artist);
   const [title, setTitle] = useState(track.title);
+  const [work, setWork] = useState(track.work ?? '');
   const [year, setYear] = useState(track.year ? String(track.year) : '');
   const [yt, setYt] = useState(track.youtubeId ?? '');
   const ytId = yt ? parseYouTubeId(yt) : null;
@@ -181,6 +187,7 @@ function TrackEditor({ track, onRemove }: { track: Track; onRemove: () => void }
     await db.tracks.update(track.id, {
       artist: artist.trim(),
       title: title.trim(),
+      work: work.trim() || undefined,
       ...(y && y !== track.year ? { year: y, yearSource: 'manual' as const, yearUncertain: false } : {}),
       youtubeId: ytId ?? undefined,
     });
@@ -193,6 +200,7 @@ function TrackEditor({ track, onRemove }: { track: Track; onRemove: () => void }
         <input className="input w-24" value={year} inputMode="numeric" onChange={(e) => setYear(e.target.value)} placeholder="Year" />
       </div>
       <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" />
+      <input className="input" value={work} onChange={(e) => setWork(e.target.value)} placeholder="Game / movie / TV series (optional, underlined on card)" />
       <div className="flex gap-2">
         <input className="input flex-1" value={yt} onChange={(e) => setYt(e.target.value)} placeholder="YouTube link (fallback audio)" />
         <a className="btn-ghost px-3 py-2" href={youtubeSearchUrl(track.artist, track.title)} target="_blank" rel="noreferrer">

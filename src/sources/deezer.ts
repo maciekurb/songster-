@@ -1,3 +1,4 @@
+import { cached } from '../db/schema';
 import { jsonp, rateLimiter } from '../lib/net';
 import { traced } from '../services/trace';
 import { artistMatches, titleMatches } from '../lib/normalize';
@@ -24,9 +25,14 @@ export interface DzPlaylist {
   title: string;
   nb_tracks: number;
   fans?: number;
+  description?: string;
   picture_small?: string;
   picture_medium?: string;
   user?: { name: string };
+  /** Top tracks returned by `/playlist/:id` for instant peek & inside-playlist fuzzy filtering. */
+  sampleTracks?: DzTrack[];
+  /** True once `/playlist/:id` metadata (`fans`, `sampleTracks`) has been loaded. */
+  hydrated?: boolean;
 }
 
 export interface DzArtist {
@@ -90,18 +96,109 @@ export async function searchTracks(query: string, max = 10): Promise<DzTrack[]> 
   return (r.data ?? []).filter(isValidTrack);
 }
 
-export async function searchPlaylists(query: string, max = 15): Promise<DzPlaylist[]> {
-  const r = await call<DzList<DzPlaylist>>(`/search/playlist?q=${q(query)}&limit=${max}`);
-  return (r.data ?? []).filter((p) => typeof p?.id === 'number' && typeof p?.title === 'string');
+export async function searchPlaylistsPage(query: string, limit = 50, index = 0): Promise<{ items: DzPlaylist[]; total: number }> {
+  const r = await call<DzList<DzPlaylist>>(`/search/playlist?q=${q(query)}&limit=${limit}&index=${index}`);
+  const items = (r.data ?? []).filter((p) => typeof p?.id === 'number' && typeof p?.title === 'string');
+  return { items, total: typeof r.total === 'number' ? r.total : items.length };
 }
 
+export async function searchPlaylists(query: string, max = 50): Promise<DzPlaylist[]> {
+  return (await searchPlaylistsPage(query, max, 0)).items;
+}
+
+/**
+ * Fetch playlist details (including real `fans` likes count and up to 60 sample tracks).
+ * Cached in IndexedDB for 24 h so repeat searches and peeks are instant.
+ */
 export async function getPlaylist(id: number): Promise<DzPlaylist | null> {
   try {
-    const p = await call<DzPlaylist>(`/playlist/${id}`);
-    return typeof p?.id === 'number' && typeof p?.title === 'string' ? p : null;
+    return await cached(`dzpl2:${id}`, 24 * 864e5, async () => {
+      const p = await call<DzPlaylist & { tracks?: { data?: DzTrack[] } }>(`/playlist/${id}`);
+      if (typeof p?.id !== 'number' || typeof p?.title !== 'string') return null;
+      return {
+        id: p.id,
+        title: p.title,
+        nb_tracks: p.nb_tracks,
+        fans: typeof p.fans === 'number' ? p.fans : 0,
+        description: typeof p.description === 'string' ? p.description : undefined,
+        picture_small: p.picture_small,
+        picture_medium: p.picture_medium,
+        user: p.user ? { name: p.user.name } : undefined,
+        sampleTracks: (p.tracks?.data ?? []).filter(isValidTrack).slice(0, 60),
+        hydrated: true,
+      };
+    });
   } catch {
     return null;
   }
+}
+
+const QUERY_FILLER_RE = /\b(best|top|most|popular|greatest|famous|ultimate|epic|classic|mix|songs?|music|tracks?|playlist|soundtracks?|ost|themes?)\b/gi;
+
+/**
+ * Rich playlist search for the human-curated UI:
+ * - fetches up to 100 playlists (2 pages of 50) + broader fallback if few hits
+ * - emits results immediately, then progressively hydrates `/playlist/:id` in batches
+ *   to load real `fans` (likes) and inside-playlist track previews
+ */
+export async function searchPlaylistsRich(
+  query: string,
+  opts: {
+    startIndex?: number;
+    pages?: number;
+    enrichLimit?: number;
+    signal?: AbortSignal;
+    onUpdate?: (items: DzPlaylist[], meta: { total: number; hydratedCount: number; enrichTotal: number }) => void;
+  } = {},
+): Promise<{ items: DzPlaylist[]; total: number }> {
+  const startIndex = opts.startIndex ?? 0;
+  const pages = opts.pages ?? 2;
+  const seen = new Map<number, DzPlaylist>();
+  let total = 0;
+
+  for (let p = 0; p < pages; p++) {
+    if (opts.signal?.aborted) return { items: [], total: 0 };
+    const idx = startIndex + p * 50;
+    const page = await searchPlaylistsPage(query, 50, idx);
+    total = Math.max(total, page.total);
+    for (const pl of page.items) {
+      if (pl.nb_tracks >= 3 && !seen.has(pl.id)) seen.set(pl.id, pl);
+    }
+    if (page.items.length < 50 || idx + 50 >= total) break;
+  }
+
+  // Fuzzy fallback: if a specific multi-word query returned < 20 playlists, broaden by stripping filler words.
+  if (startIndex === 0 && seen.size < 20 && !opts.signal?.aborted) {
+    const core = query.replace(QUERY_FILLER_RE, ' ').replace(/\s+/g, ' ').trim();
+    if (core.length >= 3 && core.toLowerCase() !== query.trim().toLowerCase()) {
+      const extra = await searchPlaylistsPage(core, 50, 0).catch(() => ({ items: [] as DzPlaylist[], total: 0 }));
+      total = Math.max(total, extra.total);
+      for (const pl of extra.items) {
+        if (pl.nb_tracks >= 3 && !seen.has(pl.id)) seen.set(pl.id, pl);
+      }
+    }
+  }
+
+  const list = [...seen.values()];
+  const enrichLimit = Math.min(list.length, opts.enrichLimit ?? 40);
+  opts.onUpdate?.([...list], { total, hydratedCount: 0, enrichTotal: enrichLimit });
+
+  // Hydrate fans & sample tracks in small concurrent batches so the UI updates live.
+  let hydratedCount = 0;
+  for (let i = 0; i < enrichLimit; i += 4) {
+    if (opts.signal?.aborted) break;
+    const slice = list.slice(i, Math.min(enrichLimit, i + 4));
+    const details = await Promise.all(slice.map((pl) => getPlaylist(pl.id)));
+    details.forEach((d, j) => {
+      if (d) list[i + j] = { ...list[i + j], ...d };
+    });
+    hydratedCount = Math.min(enrichLimit, i + slice.length);
+    if (!opts.signal?.aborted) {
+      opts.onUpdate?.([...list], { total, hydratedCount, enrichTotal: enrichLimit });
+    }
+  }
+
+  return { items: list, total };
 }
 
 export async function playlistTracks(id: number, max = 200): Promise<DzTrack[]> {

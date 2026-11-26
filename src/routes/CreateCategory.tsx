@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Bar, Page } from '../components/ui';
 import { BUILTIN_CATEGORIES } from '../data/builtinCategories';
 import { getSettings, type Settings } from '../db/schema';
 import { Cancelled } from '../lib/net';
+import { cleanTrackTitle, extractWorkFromTrack, fuzzyScore } from '../lib/normalize';
 import { useWakeLock } from '../lib/useWakeLock';
 import { buildCategory, importDeezerPlaylists, type BuildProgress } from '../pipeline';
-import { getPlaylist, parsePlaylistId, searchPlaylists, type DzPlaylist } from '../sources/deezer';
+import { getPlaylist, parsePlaylistId, playlistTracks, searchPlaylistsRich, type DzPlaylist, type DzTrack } from '../sources/deezer';
 
 const PLAYLIST_CHIPS = [
-  'Anime openings',
   'Video game soundtracks',
   'Movie soundtracks',
+  'Anime openings',
   '90s kids nostalgia',
   'Polskie klasyki',
   '2000s hits',
@@ -37,6 +38,90 @@ const ERA_PRESETS: { label: string; from: string; to: string }[] = [
   { label: "Born '95 (01–14)", from: '2001', to: '2014' },
 ];
 
+type PlaylistSort = 'fans' | 'tracks' | 'relevance';
+
+/** Extract 4–6 recognizable works (games/movies/series) or top artists from a playlist's tracks. */
+function summarizeInside(tracks?: DzTrack[]): string[] {
+  if (!tracks?.length) return [];
+  const works: string[] = [];
+  const seenW = new Set<string>();
+  const artists: string[] = [];
+  const seenA = new Set<string>();
+  for (const t of tracks) {
+    const w = extractWorkFromTrack(t.title, t.album?.title);
+    if (w) {
+      const k = w.toLowerCase();
+      if (!seenW.has(k)) {
+        seenW.add(k);
+        works.push(w);
+      }
+    }
+    const ak = t.artist.name.toLowerCase();
+    if (!seenA.has(ak)) {
+      seenA.add(ak);
+      artists.push(t.artist.name);
+    }
+  }
+  return (works.length >= 2 ? works : artists).slice(0, 6);
+}
+
+/** Build a searchable text blob combining playlist title, curator, and all hydrated tracks/albums/works. */
+function playlistHaystack(p: DzPlaylist): string {
+  const parts = [p.title, p.user?.name ?? ''];
+  if (p.sampleTracks) {
+    for (const t of p.sampleTracks) {
+      parts.push(t.title, t.artist.name, t.album?.title ?? '');
+    }
+  }
+  return parts.join(' ');
+}
+
+/** Match comma-separated OR multi-word fuzzy terms against a playlist and return matched snippets. */
+function matchPlaylistFilter(p: DzPlaylist, filter: string): { score: number; matchedItems: string[] } {
+  const trimmed = filter.trim();
+  if (!trimmed) return { score: 1, matchedItems: [] };
+  const terms = trimmed.includes(',')
+    ? trimmed
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [trimmed];
+
+  const hay = playlistHaystack(p);
+  let bestOrSum = 0;
+  let hits = 0;
+  for (const term of terms) {
+    const s = fuzzyScore(term, hay);
+    if (s >= 0.65) {
+      hits++;
+      bestOrSum += s;
+    }
+  }
+  if (!hits) return { score: 0, matchedItems: [] };
+
+  // Highlight specific matching games/movies/songs found inside this playlist.
+  const matchedItems: string[] = [];
+  const seen = new Set<string>();
+  if (p.sampleTracks) {
+    for (const t of p.sampleTracks) {
+      const w = extractWorkFromTrack(t.title, t.album?.title);
+      const label = w || `${t.artist.name} – ${cleanTrackTitle(t.title_short ?? t.title)}`;
+      const blob = `${t.title} ${t.artist.name} ${t.album?.title ?? ''}`;
+      if (terms.some((term) => fuzzyScore(term, blob) >= 0.7)) {
+        const k = label.toLowerCase();
+        if (!seen.has(k)) {
+          seen.add(k);
+          matchedItems.push(label);
+          if (matchedItems.length >= 5) break;
+        }
+      }
+    }
+  }
+  // Multi-term comma queries ("witcher, diablo, cyberpunk") reward playlists matching MORE of your wishlist.
+  const score = hits + bestOrSum / terms.length;
+  return { score, matchedItems };
+}
+
 export default function CreateCategory() {
   const nav = useNavigate();
   const [params] = useSearchParams();
@@ -46,13 +131,24 @@ export default function CreateCategory() {
 
   // Playlist search & merge state
   const [plQuery, setPlQuery] = useState('');
+  const [activeQuery, setActiveQuery] = useState('');
   const [plSearching, setPlSearching] = useState(false);
+  const [plLoadingMore, setPlLoadingMore] = useState(false);
+  const [plHydrateStatus, setPlHydrateStatus] = useState<{ done: number; total: number } | null>(null);
+  const [plTotal, setPlTotal] = useState(0);
+  const [plNextIndex, setPlNextIndex] = useState(0);
   const [plSearchError, setPlSearchError] = useState<string | null>(null);
   const [plResults, setPlResults] = useState<DzPlaylist[]>([]);
+  const [plSort, setPlSort] = useState<PlaylistSort>('fans');
+  const [plFilter, setPlFilter] = useState('');
+  const [peekId, setPeekId] = useState<number | null>(null);
+  const [peekTracks, setPeekTracks] = useState<Record<number, DzTrack[]>>({});
+  const [peekLoading, setPeekLoading] = useState<number | null>(null);
   const [selected, setSelected] = useState<DzPlaylist[]>([]);
   const [onePerArtist, setOnePerArtist] = useState(true);
   const [yearFrom, setYearFrom] = useState('');
   const [yearTo, setYearTo] = useState('');
+  const searchAbort = useRef<AbortController | null>(null);
 
   // Shared / topic builder state
   const [prompt, setPrompt] = useState(initialPrompt);
@@ -78,36 +174,158 @@ export default function CreateCategory() {
   useEffect(() => {
     logEnd.current?.scrollIntoView({ block: 'end' });
   }, [logs]);
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(
+    () => () => {
+      abort.current?.abort();
+      searchAbort.current?.abort();
+    },
+    [],
+  );
 
   const searchForPlaylists = async (qOverride?: string) => {
     const q = (qOverride ?? plQuery).trim();
     if (!q) return;
     if (qOverride !== undefined) setPlQuery(qOverride);
+    searchAbort.current?.abort();
+    const ctrl = new AbortController();
+    searchAbort.current = ctrl;
+
+    setActiveQuery(q);
     setPlSearching(true);
     setPlSearchError(null);
+    setPlHydrateStatus(null);
+    setPeekId(null);
+
     try {
       const directId = parsePlaylistId(q);
       if (directId) {
         const pl = (await getPlaylist(directId)) ?? { id: directId, title: `Deezer playlist #${directId}`, nb_tracks: 0 };
         setSelected((cur) => (cur.some((x) => x.id === pl.id) ? cur : [...cur, pl]));
         setPlResults([pl]);
+        setPlTotal(1);
+        setPlNextIndex(1);
         setPlQuery('');
       } else {
-        const hits = (await searchPlaylists(q, 20)).filter((p) => p.nb_tracks > 0);
-        setPlResults(hits);
-        if (!hits.length) setPlSearchError(`No playlists found for “${q}”. Try simpler English or Polish keywords.`);
+        const { items, total } = await searchPlaylistsRich(q, {
+          pages: 2,
+          enrichLimit: 40,
+          signal: ctrl.signal,
+          onUpdate: (updated, meta) => {
+            if (ctrl.signal.aborted) return;
+            setPlResults(updated);
+            setPlTotal(meta.total);
+            setPlNextIndex(100);
+            setPlSearching(false);
+            setPlHydrateStatus(meta.hydratedCount < meta.enrichTotal ? { done: meta.hydratedCount, total: meta.enrichTotal } : null);
+          },
+        });
+        if (!ctrl.signal.aborted && !items.length) {
+          setPlSearchError(`No playlists found for “${q}”. Try simpler English or Polish keywords.`);
+        }
+        if (!ctrl.signal.aborted) setPlTotal(total);
       }
     } catch (e) {
-      setPlSearchError(e instanceof Error ? e.message : String(e));
+      if (!ctrl.signal.aborted) setPlSearchError(e instanceof Error ? e.message : String(e));
     } finally {
-      setPlSearching(false);
+      if (!ctrl.signal.aborted) {
+        setPlSearching(false);
+        setPlHydrateStatus(null);
+      }
+    }
+  };
+
+  const loadMorePlaylists = async () => {
+    if (!activeQuery || plLoadingMore) return;
+    setPlLoadingMore(true);
+    const ctrl = new AbortController();
+    searchAbort.current = ctrl;
+    try {
+      const { items } = await searchPlaylistsRich(activeQuery, {
+        startIndex: plNextIndex,
+        pages: 1,
+        enrichLimit: 24,
+        signal: ctrl.signal,
+        onUpdate: (more, meta) => {
+          if (ctrl.signal.aborted) return;
+          setPlResults((cur) => {
+            const byId = new Map(cur.map((x) => [x.id, x]));
+            more.forEach((m) => byId.set(m.id, { ...(byId.get(m.id) ?? m), ...m }));
+            return [...byId.values()];
+          });
+          setPlHydrateStatus(meta.hydratedCount < meta.enrichTotal ? { done: meta.hydratedCount, total: meta.enrichTotal } : null);
+        },
+      });
+      if (!ctrl.signal.aborted && items.length) setPlNextIndex((i) => i + 50);
+    } finally {
+      if (!ctrl.signal.aborted) {
+        setPlLoadingMore(false);
+        setPlHydrateStatus(null);
+      }
+    }
+  };
+
+  const togglePeek = async (pl: DzPlaylist) => {
+    if (peekId === pl.id) {
+      setPeekId(null);
+      return;
+    }
+    setPeekId(pl.id);
+    if (peekTracks[pl.id]?.length || pl.sampleTracks?.length) return;
+    setPeekLoading(pl.id);
+    try {
+      const detail = await getPlaylist(pl.id);
+      if (detail) {
+        setPlResults((cur) => cur.map((x) => (x.id === pl.id ? { ...x, ...detail } : x)));
+        if (detail.sampleTracks?.length) {
+          setPeekTracks((cur) => ({ ...cur, [pl.id]: detail.sampleTracks! }));
+          return;
+        }
+      }
+      const list = await playlistTracks(pl.id, 100);
+      setPeekTracks((cur) => ({ ...cur, [pl.id]: list }));
+    } finally {
+      setPeekLoading((cur) => (cur === pl.id ? null : cur));
+    }
+  };
+
+  const loadAllPeekTracks = async (plId: number) => {
+    setPeekLoading(plId);
+    try {
+      const list = await playlistTracks(plId, 200);
+      setPeekTracks((cur) => ({ ...cur, [plId]: list }));
+    } finally {
+      setPeekLoading((cur) => (cur === plId ? null : cur));
     }
   };
 
   const togglePlaylist = (pl: DzPlaylist) => {
     setSelected((cur) => (cur.some((x) => x.id === pl.id) ? cur.filter((x) => x.id !== pl.id) : [...cur, pl]));
   };
+
+  // Apply client-side fuzzy filter (matches playlist titles + songs/games/movies inside) and sort by likes/popularity.
+  const displayedPlaylists = useMemo(() => {
+    const enriched = plResults
+      .map((p, idx) => {
+        const m = matchPlaylistFilter(p, plFilter);
+        const titleRel = activeQuery ? fuzzyScore(activeQuery, p.title) : 1;
+        return { p, idx, filterScore: m.score, matchedItems: m.matchedItems, titleRel };
+      })
+      .filter((x) => !plFilter.trim() || x.filterScore > 0);
+
+    enriched.sort((a, b) => {
+      if (plFilter.trim() && b.filterScore !== a.filterScore) return b.filterScore - a.filterScore;
+      if (plSort === 'fans') {
+        const fanDiff = (b.p.fans ?? -1) - (a.p.fans ?? -1);
+        if (fanDiff !== 0) return fanDiff;
+        const editorDiff = Number(/deezer/i.test(b.p.user?.name ?? '')) - Number(/deezer/i.test(a.p.user?.name ?? ''));
+        if (editorDiff !== 0) return editorDiff;
+        return b.p.nb_tracks - a.p.nb_tracks;
+      }
+      if (plSort === 'tracks') return b.p.nb_tracks - a.p.nb_tracks || (b.p.fans ?? 0) - (a.p.fans ?? 0);
+      return b.titleRel - a.titleRel || (b.p.fans ?? 0) - (a.p.fans ?? 0) || a.idx - b.idx;
+    });
+    return enriched;
+  }, [plResults, plFilter, plSort, activeQuery]);
 
   const suggestedName =
     name.trim() ||
@@ -122,6 +340,7 @@ export default function CreateCategory() {
 
   const runPlaylists = async () => {
     if (!selected.length) return;
+    searchAbort.current?.abort();
     setRunning(true);
     setError(null);
     setLogId(null);
@@ -231,7 +450,7 @@ export default function CreateCategory() {
               className={`rounded-xl border p-3 text-left ${tab === 'playlists' ? 'border-neon-pink bg-neon-pink/15' : 'border-line bg-panel'}`}
             >
               <span className="block font-semibold">🎵 Playlists</span>
-              <span className="block text-xs text-zinc-400">Search &amp; merge human-curated Deezer playlists</span>
+              <span className="block text-xs text-zinc-400">Search, peek &amp; merge popular Deezer playlists</span>
             </button>
             <button
               type="button"
@@ -251,7 +470,7 @@ export default function CreateCategory() {
                   <input
                     className="input flex-1"
                     autoFocus
-                    placeholder="e.g. Anime openings, 90s kids, video game OST…"
+                    placeholder="e.g. Video game soundtracks, Anime openings, 90s kids…"
                     value={plQuery}
                     onChange={(e) => setPlQuery(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && searchForPlaylists()}
@@ -308,43 +527,163 @@ export default function CreateCategory() {
 
               {plResults.length > 0 && (
                 <div className="flex flex-col gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                    Search results ({plResults.length}) — tap to add or remove
-                  </span>
-                  <div className="flex max-h-[38vh] flex-col gap-2 overflow-y-auto pr-0.5">
-                    {plResults.map((p) => {
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold uppercase tracking-wider text-zinc-400">
+                      {displayedPlaylists.length} of {plResults.length} playlists{plTotal > plResults.length ? ` (${plTotal} on Deezer)` : ''}
+                    </span>
+                    <select
+                      className="rounded-lg border border-line bg-panel2 px-2 py-1 text-xs text-zinc-200"
+                      value={plSort}
+                      onChange={(e) => setPlSort(e.target.value as PlaylistSort)}
+                    >
+                      <option value="fans">Sort: Most liked (fans)</option>
+                      <option value="tracks">Sort: Most tracks</option>
+                      <option value="relevance">Sort: Best title match</option>
+                    </select>
+                  </div>
+
+                  {plHydrateStatus && (
+                    <div className="flex items-center gap-2 text-xs text-neon-cyan">
+                      <span className="animate-pulse">●</span>
+                      <span>
+                        Loading likes &amp; track previews ({plHydrateStatus.done}/{plHydrateStatus.total})… sorting by popularity live
+                      </span>
+                    </div>
+                  )}
+
+                  <input
+                    className="input text-sm"
+                    placeholder="Fuzzy filter by title or inside songs/games (e.g. Witcher, Diablo, Cyberpunk, NFS)…"
+                    value={plFilter}
+                    onChange={(e) => setPlFilter(e.target.value)}
+                  />
+
+                  <div className="flex max-h-[46vh] flex-col gap-2 overflow-y-auto pr-0.5">
+                    {displayedPlaylists.map(({ p, matchedItems }) => {
                       const picked = selected.some((x) => x.id === p.id);
+                      const isPeeking = peekId === p.id;
+                      const inside = summarizeInside(peekTracks[p.id] ?? p.sampleTracks);
+                      const tracksToShow = peekTracks[p.id] ?? p.sampleTracks ?? [];
                       return (
-                        <button
+                        <div
                           key={p.id}
-                          type="button"
-                          onClick={() => togglePlaylist(p)}
-                          className={`card-panel flex items-center gap-3 p-2.5 text-left transition ${picked ? 'border-neon-pink bg-neon-pink/10' : 'hover:border-zinc-600'}`}
+                          className={`card-panel flex flex-col gap-2 p-2.5 transition ${picked ? 'border-neon-pink bg-neon-pink/10' : ''}`}
                         >
-                          {p.picture_small || p.picture_medium ? (
-                            <img
-                              src={p.picture_small || p.picture_medium}
-                              alt=""
-                              className="h-12 w-12 shrink-0 rounded-lg object-cover"
-                              loading="lazy"
-                            />
-                          ) : (
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-panel2 text-xl">🎵</div>
+                          <div className="flex items-start gap-3">
+                            {p.picture_small || p.picture_medium ? (
+                              <img
+                                src={p.picture_small || p.picture_medium}
+                                alt=""
+                                className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-panel2 text-xl">🎵</div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-sm font-semibold">{p.title}</div>
+                              <div className="truncate text-xs text-zinc-400">
+                                {p.hydrated ? (
+                                  <span className={(p.fans ?? 0) > 0 ? 'font-semibold text-neon-cyan' : 'text-zinc-500'}>
+                                    ♥ {(p.fans ?? 0).toLocaleString()}
+                                  </span>
+                                ) : (
+                                  <span className="text-zinc-600">♥ …</span>
+                                )}
+                                {' · '}
+                                {p.nb_tracks} tracks
+                                {p.user?.name ? ` · ${p.user.name}` : ''}
+                              </div>
+                              {matchedItems.length > 0 ? (
+                                <div className="mt-1 truncate text-[11px] text-emerald-400">
+                                  Matches: {matchedItems.join(' · ')}
+                                </div>
+                              ) : inside.length > 0 ? (
+                                <div className="mt-1 truncate text-[11px] text-zinc-400">
+                                  Inside: {inside.join(' · ')}
+                                </div>
+                              ) : null}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => togglePlaylist(p)}
+                              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${picked ? 'bg-neon-pink text-white' : 'border border-line text-zinc-200 hover:border-neon-pink'}`}
+                            >
+                              {picked ? '✓ Added' : '+ Add'}
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-3 border-t border-line/60 pt-1.5 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => togglePeek(p)}
+                              className="text-neon-cyan hover:underline"
+                            >
+                              {isPeeking ? '▾ Hide tracks' : `▸ Peek inside (${p.nb_tracks} tracks)`}
+                            </button>
+                          </div>
+
+                          {isPeeking && (
+                            <div className="rounded-lg bg-black/40 p-2 text-xs">
+                              {peekLoading === p.id && !tracksToShow.length ? (
+                                <p className="text-zinc-400">Loading tracks…</p>
+                              ) : tracksToShow.length ? (
+                                <>
+                                  <ul className="flex max-h-52 flex-col gap-1 overflow-y-auto">
+                                    {tracksToShow.map((t) => {
+                                      const work = extractWorkFromTrack(t.title, t.album?.title);
+                                      const title = work ? cleanTrackTitle(t.title_short ?? t.title) : (t.title_short ?? t.title);
+                                      return (
+                                        <li key={t.id} className="flex items-baseline justify-between gap-2 border-b border-line/40 pb-1 last:border-0">
+                                          <span className="min-w-0 flex-1 truncate text-zinc-200">
+                                            <span className="font-medium">{title}</span>
+                                            <span className="text-zinc-400"> · {t.artist.name}</span>
+                                          </span>
+                                          {work && (
+                                            <span className="max-w-[10rem] shrink-0 truncate text-[11px] font-semibold text-neon-cyan underline decoration-neon-cyan/60 underline-offset-2">
+                                              {work}
+                                            </span>
+                                          )}
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                  {p.nb_tracks > tracksToShow.length && !peekTracks[p.id] && (
+                                    <button
+                                      type="button"
+                                      disabled={peekLoading === p.id}
+                                      onClick={() => loadAllPeekTracks(p.id)}
+                                      className="mt-2 text-[11px] text-neon-cyan underline"
+                                    >
+                                      {peekLoading === p.id ? 'Loading more…' : `Load more tracks (showing ${tracksToShow.length} of ${p.nb_tracks})`}
+                                    </button>
+                                  )}
+                                </>
+                              ) : (
+                                <p className="text-zinc-500">No track preview returned by Deezer.</p>
+                              )}
+                            </div>
                           )}
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-semibold text-sm">{p.title}</span>
-                            <span className="block truncate text-xs text-zinc-400">
-                              {p.nb_tracks} tracks
-                              {p.user?.name ? ` · by ${p.user.name}` : ''}
-                              {p.fans ? ` · ${p.fans.toLocaleString()} fans` : ''}
-                            </span>
-                          </span>
-                          <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${picked ? 'bg-neon-pink text-white' : 'border border-line text-zinc-300'}`}>
-                            {picked ? '✓ Added' : '+ Add'}
-                          </span>
-                        </button>
+                        </div>
                       );
                     })}
+
+                    {displayedPlaylists.length === 0 && plFilter.trim() && (
+                      <p className="p-3 text-center text-xs text-zinc-400">
+                        No loaded playlists matched “{plFilter}”. Clear the filter or tap <b>Load more playlists</b>.
+                      </p>
+                    )}
+
+                    {plResults.length < plTotal && (
+                      <button
+                        type="button"
+                        className="btn-ghost text-xs"
+                        disabled={plLoadingMore}
+                        onClick={loadMorePlaylists}
+                      >
+                        {plLoadingMore ? 'Loading 50 more…' : `Load 50 more playlists (${plResults.length}/${plTotal})`}
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -400,7 +739,7 @@ export default function CreateCategory() {
               </div>
 
               <p className="text-xs text-zinc-500">
-                Tracks are balanced across all selected playlists, deduplicated, and checked against MusicBrainz for their true original release year (so remasters never spoil the year).
+                Tracks are balanced across all selected playlists, deduplicated, tagged with their game/movie/series title when from a soundtrack, and checked against MusicBrainz for their true original release year.
               </p>
 
               <button className="btn-primary text-lg" disabled={!selected.length} onClick={runPlaylists}>

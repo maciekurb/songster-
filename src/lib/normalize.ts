@@ -88,8 +88,69 @@ export function shuffle<T>(arr: T[]): T[] {
 export function workFromAlbum(title: string): string {
   return title
     .replace(/\s*[([].*?[)\]]/g, '')
-    .replace(/[:\-–]?\s*(the\s+)?(original\s+)?((video\s+)?game|motion\s+picture|film|movie|television|tv)?\s*(sound\s*track|score|ost|music)\b.*$/i, '')
+    .replace(/[:\-–—]?\s*(the\s+)?(original\s+)?((video\s+)?game|motion\s+picture|film|movie|television|tv|anime|series|netflix|hbo|disney)?\s*(sound\s*track|score|ost|music\s+from)\b.*$/i, '')
     .trim();
+}
+
+const SOUNDTRACK_ALBUM_RE =
+  /(?:original\s+(?:motion\s+picture|video\s+game|game|television|tv|anime|series|netflix|hbo|disney|film|movie)?\s*(?:sound\s*track|score|ost)|(?:motion\s+picture|video\s+game|game|film|movie|anime|tv|television)\s+(?:sound\s*track|score|ost)|\bost\b|\bsound\s*track\b|\bmusic\s+from\s+(?:the\s+)?(?:motion\s+picture|video\s+game|game|film|movie|series|netflix|hbo))/i;
+
+const GENERIC_COMPILATION_RE =
+  /^(?:best|top|greatest|ultimate|epic|classic|famous|popular|essential|all[- ]time|100|50|the)?\s*(?:video\s+games?|games?|gaming|movies?|films?|cinema|tv|television|series|anime|sound\s*tracks?|ost|scores?|themes?|hits?|music|songs?|mix|collection|anthology|symphony|orchestra|piano|lofi|lo-fi|covers?|tributes?)(?:\s+(?:sound\s*tracks?|ost|scores?|themes?|hits?|music|songs?|vol\.?\s*\d+|\d{4}s?))*$/i;
+
+/**
+ * Detect a game / movie / TV series / anime title from a track's title or soundtrack album name.
+ * Returns undefined for normal pop albums or generic compilations ("Best Video Game Themes").
+ */
+export function extractWorkFromTrack(trackTitle: string, albumTitle?: string): string | undefined {
+  // 1. Explicit `From "Work Name"` inside track title.
+  const quoted =
+    /[([]\s*from\s+(?:the\s+)?["“'‘]([^"”'’]{2,80})["”'’]/i.exec(trackTitle) ??
+    /\s[-–—]\s*from\s+(?:the\s+)?["“'‘]([^"”'’]{2,80})["”'’]/i.exec(trackTitle);
+  if (quoted) {
+    const w = workFromAlbum(quoted[1]) || quoted[1].trim();
+    if (w.length >= 2 && !GENERIC_COMPILATION_RE.test(w)) return w;
+  }
+
+  // 2. Soundtrack / OST / Original Score album title.
+  if (albumTitle && SOUNDTRACK_ALBUM_RE.test(albumTitle)) {
+    const w = workFromAlbum(albumTitle);
+    if (w.length >= 2 && !GENERIC_COMPILATION_RE.test(w)) return w;
+  }
+  return undefined;
+}
+
+/**
+ * Diacritic-insensitive fuzzy match score (0..1) of a multi-word query against arbitrary text.
+ * Supports partial word prefixes and typos (Dice bigram similarity >= 0.65 per token).
+ */
+export function fuzzyScore(query: string, text: string): number {
+  const clean = (s: string) => stripCommon(s.replace(/['’]/g, ''));
+  const qTokens = clean(query).split(' ').filter(Boolean);
+  if (!qTokens.length) return 1;
+  const hay = clean(text);
+  if (!hay) return 0;
+  const words = hay.split(' ').filter(Boolean);
+  let total = 0;
+  for (const qt of qTokens) {
+    if (hay.includes(qt)) {
+      total += 1;
+      continue;
+    }
+    let best = 0;
+    for (const w of words) {
+      if (w.startsWith(qt) || (qt.length >= 3 && w.includes(qt))) {
+        best = 1;
+        break;
+      }
+      if (qt.length >= 3 && w.length >= 3) {
+        const s = similarity(qt, w);
+        if (s > best) best = s;
+      }
+    }
+    if (best >= 0.62) total += best;
+  }
+  return total / qTokens.length;
 }
 
 // Volumes ("Minecraft - Volume Alpha") are the same work, so they aren't listed here.

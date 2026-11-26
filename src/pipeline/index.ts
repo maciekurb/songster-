@@ -15,7 +15,7 @@
  */
 import { db, getSettings, type BuildLog, type Category, type Track } from '../db/schema';
 import { Cancelled, checkAbort } from '../lib/net';
-import { normArtist, trackId, trackKey } from '../lib/normalize';
+import { cleanTrackTitle, extractWorkFromTrack, normArtist, trackId, trackKey } from '../lib/normalize';
 import { resolveYear, yearOf } from '../lib/year';
 import { getTrack, playlistTracks, type DzTrack } from '../sources/deezer';
 import { firstReleaseYears } from '../sources/musicbrainz';
@@ -413,7 +413,9 @@ export async function importDeezerPlaylists(
     let droppedByYear = 0;
     merged.forEach((m, i) => {
       const t = m.track;
-      const title = t.title_short ?? t.title;
+      const rawTitle = t.title_short ?? t.title;
+      const work = extractWorkFromTrack(t.title, t.album?.title);
+      const title = work ? cleanTrackTitle(rawTitle) : rawTitle;
       const id = trackId(t.artist.name, title);
       const prev = existing.get(id);
       const yc = {
@@ -428,7 +430,7 @@ export async function importDeezerPlaylists(
           return;
         }
       }
-      tracer.decision(`year: ${t.artist.name} – ${title}`, { input: yc, output: { year: finalYear, source: prev?.yearSource === 'manual' ? 'manual' : y.source, uncertain: y.uncertain } });
+      tracer.decision(`year: ${t.artist.name} – ${title}`, { input: yc, output: { year: finalYear, source: prev?.yearSource === 'manual' ? 'manual' : y.source, uncertain: y.uncertain, work } });
       const track: Track = {
         id,
         artist: t.artist.name,
@@ -436,6 +438,7 @@ export async function importDeezerPlaylists(
         year: finalYear,
         yearSource: prev?.yearSource === 'manual' ? 'manual' : y.source,
         yearUncertain: prev?.yearSource === 'manual' ? false : y.uncertain,
+        work: prev?.work ?? work,
         deezerId: t.id,
         previewUrl: t.preview,
         previewSource: 'deezer',

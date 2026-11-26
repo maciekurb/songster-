@@ -65,7 +65,11 @@ export function CardBackFace({ track }: { track: Pick<Track, 'artist' | 'title' 
       </div>
       <div>
         <div className="text-lg italic leading-tight line-clamp-2">{track.title}</div>
-        {track.work && <div className="mt-1 text-sm font-semibold opacity-80">{track.work}</div>}
+        {track.work && (
+          <div className="mt-1.5 text-sm font-bold underline decoration-black/70 decoration-2 underline-offset-4 opacity-90">
+            {track.work}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,30 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { extractWorkFromTrack, fuzzyScore } from '../src/lib/normalize';
 import type { DzTrack } from '../src/sources/deezer';
 
-const makeTrack = (id: number, artist: string, title: string, rank: number, releaseDate = '2015-01-01', preview = `https://cdn/${id}`): DzTrack => ({
+const makeTrack = (id: number, artist: string, title: string, rank: number, releaseDate = '2015-01-01', preview = `https://cdn/${id}`, albumTitle = 'Album'): DzTrack => ({
   id,
   title,
   preview,
   rank,
   artist: { id: id * 10, name: artist },
-  album: { id: id * 100, title: 'Album', release_date: releaseDate, cover_medium: `https://img/${id}` },
+  album: { id: id * 100, title: albumTitle, release_date: releaseDate, cover_medium: `https://img/${id}` },
 });
 
 const PLAYLISTS: Record<number, DzTrack[]> = {
   101: [
-    makeTrack(1, 'Jeremy Soule', 'Dragonborn', 300_000, '2011-11-11'),
-    makeTrack(2, 'C418', 'Sweden', 250_000, '2011-03-04'),
-    makeTrack(3, 'Jeremy Soule', 'Secunda', 200_000, '2011-11-11'),
+    makeTrack(1, 'Jeremy Soule', 'Dragonborn', 300_000, '2011-11-11', 'https://cdn/1', 'The Elder Scrolls V: Skyrim (Original Game Soundtrack)'),
+    makeTrack(2, 'C418', 'Sweden', 250_000, '2011-03-04', 'https://cdn/2', 'Minecraft - Volume Alpha'),
+    makeTrack(3, 'Jeremy Soule', 'Secunda', 200_000, '2011-11-11', 'https://cdn/3', 'The Elder Scrolls V: Skyrim (Original Game Soundtrack)'),
   ],
   202: [
-    makeTrack(4, 'Smash Mouth', 'All Star', 950_000, '2020-01-01'), // remaster date in Deezer, true year 1999 in MB
-    makeTrack(5, 'Hans Zimmer', 'Time', 800_000, '2010-07-16'),
+    makeTrack(4, 'Smash Mouth', 'All Star', 950_000, '2020-01-01', 'https://cdn/4', 'Astro Lounge'), // remaster date in Deezer, true year 1999 in MB
+    makeTrack(5, 'Hans Zimmer', 'Time', 800_000, '2010-07-16', 'https://cdn/5', 'Inception (Music from the Motion Picture)'),
     makeTrack(6, 'No Preview Artist', 'Silent Track', 999_999, '2010-01-01', ''),
   ],
   303: [
-    makeTrack(7, 'KANA-BOON', 'Silhouette', 700_000, '2014-11-26'),
-    makeTrack(8, 'Linked Horizon', 'Guren no Yumiya', 600_000, '2013-07-10'),
-    makeTrack(9, 'Hans Zimmer', 'Time', 820_000, '2010-07-16'), // duplicate shared across playlists 202 + 303
+    makeTrack(7, 'KANA-BOON', 'Silhouette', 700_000, '2014-11-26', 'https://cdn/7', 'TIME'),
+    makeTrack(8, 'Linked Horizon', 'Guren no Yumiya', 600_000, '2013-07-10', 'https://cdn/8', 'Attack on Titan Original Soundtrack'),
+    makeTrack(9, 'Hans Zimmer', 'Time', 820_000, '2010-07-16', 'https://cdn/9', 'Inception (Music from the Motion Picture)'), // duplicate shared across playlists 202 + 303
   ],
 };
 
@@ -37,7 +38,7 @@ const MB_YEARS: Record<string, number> = {
   'linked horizon|guren no yumiya': 2013,
 };
 
-let savedTracks: { id: string; artist: string; title: string; year: number | null; yearSource: string | null }[] = [];
+let savedTracks: { id: string; artist: string; title: string; work?: string; year: number | null; yearSource: string | null }[] = [];
 
 vi.mock('../src/db/schema', async (orig) => {
   const real = await orig<typeof import('../src/db/schema')>();
@@ -110,5 +111,26 @@ describe('human-curated playlist merge', () => {
     expect(savedTracks.some((t) => t.title === 'All Star')).toBe(false);
     expect(savedTracks.map((t) => t.title)).toEqual(['Time', 'Dragonborn', 'Silhouette', 'Sweden', 'Guren no Yumiya']);
     expect(savedTracks.every((t) => t.year! >= 2001 && t.year! <= 2014 && t.yearSource === 'musicbrainz')).toBe(true);
+    // Automatically extracts underlined game/movie/anime work titles from soundtrack albums.
+    expect(savedTracks.find((t) => t.title === 'Dragonborn')?.work).toBe('The Elder Scrolls V: Skyrim');
+    expect(savedTracks.find((t) => t.title === 'Time')?.work).toBe('Inception');
+    expect(savedTracks.find((t) => t.title === 'Guren no Yumiya')?.work).toBe('Attack on Titan');
+    expect(savedTracks.find((t) => t.title === 'Silhouette')?.work).toBeUndefined();
+  });
+
+  it('extracts work titles cleanly and ignores generic compilations', () => {
+    expect(extractWorkFromTrack('Geralt of Rivia', 'The Witcher 3: Wild Hunt (Original Game Soundtrack)')).toBe('The Witcher 3: Wild Hunt');
+    expect(extractWorkFromTrack('Let It Go (From "Frozen"/Soundtrack Version)', 'Frozen')).toBe('Frozen');
+    expect(extractWorkFromTrack('Main Theme', 'Best Video Game Soundtracks')).toBeUndefined();
+    expect(extractWorkFromTrack('Billie Jean', 'Thriller')).toBeUndefined();
+  });
+
+  it('fuzzy-matches queries with typos and diacritics', () => {
+    const hay = "The Witcher 3: Wild Hunt · Baldur's Gate 3 · Cyberpunk 2077 · Diablo II · Need for Speed";
+    expect(fuzzyScore('witchr', hay)).toBeGreaterThan(0.7);
+    expect(fuzzyScore('cybepunk', hay)).toBeGreaterThan(0.7);
+    expect(fuzzyScore('baldurs gate', hay)).toBe(1);
+    expect(fuzzyScore('need for speed', hay)).toBe(1);
+    expect(fuzzyScore('taylor swift', hay)).toBe(0);
   });
 });
