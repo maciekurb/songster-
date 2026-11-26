@@ -32,6 +32,16 @@ export interface Category {
   stats?: { suggested: number; verified: number };
 }
 
+export type AppLang = 'en' | 'pl';
+
+export function detectBrowserLang(): AppLang {
+  if (typeof navigator !== 'undefined') {
+    const langs = [navigator.language, ...(navigator.languages ?? [])].filter(Boolean);
+    if (langs.some((l) => l.toLowerCase().startsWith('pl'))) return 'pl';
+  }
+  return 'en';
+}
+
 export interface Settings {
   id: 'app';
   clipLength: number;
@@ -41,6 +51,7 @@ export interface Settings {
   wikiLang: string;
   paper: 'a4' | 'letter';
   cropMarks: boolean;
+  lang: AppLang;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -52,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wikiLang: 'en',
   paper: 'a4',
   cropMarks: true,
+  lang: 'en',
 };
 
 export interface BuildLog {
@@ -109,6 +121,7 @@ export function normalizeSettings(stored?: Partial<Settings> | null): Settings {
     wikiLang: typeof stored?.wikiLang === 'string' ? stored.wikiLang : DEFAULT_SETTINGS.wikiLang,
     paper: stored?.paper === 'letter' ? 'letter' : 'a4',
     cropMarks: typeof stored?.cropMarks === 'boolean' ? stored.cropMarks : DEFAULT_SETTINGS.cropMarks,
+    lang: stored?.lang === 'pl' || stored?.lang === 'en' ? stored.lang : detectBrowserLang(),
   };
 }
 
