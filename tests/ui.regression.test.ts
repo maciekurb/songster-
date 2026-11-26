@@ -268,7 +268,7 @@ describe('UI/UX regression suite (mobile viewport)', () => {
     }
   });
 
-  it('7. Top bar has a crisp solid opaque background with no blurred translucent top edge or body top padding gap', async () => {
+  it('7. Top bar is a full-width fixed opaque header with safe-area sentinel (prevents iOS 26 Dynamic Island top blur)', async () => {
     const page = await openApp('/', MOBILE_VIEWPORT, 4);
     try {
       const headerInfo = await page.evaluate(() => {
@@ -276,21 +276,41 @@ describe('UI/UX regression suite (mobile viewport)', () => {
         const hs = header ? getComputedStyle(header) : null;
         const bs = getComputedStyle(document.body);
         const rect = header?.getBoundingClientRect();
+        const statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute('content') ?? '';
+        const sentinel = document.querySelector('.ios-top-edge');
+        const ss = sentinel ? getComputedStyle(sentinel) : null;
+        const sr = sentinel?.getBoundingClientRect();
         return {
+          position: hs?.position ?? '',
           top: rect?.top ?? -1,
+          left: rect?.left ?? -1,
+          width: rect?.width ?? 0,
+          innerWidth: window.innerWidth,
           backdropFilter: hs?.backdropFilter ?? '',
           webkitBackdropFilter: hs?.getPropertyValue('-webkit-backdrop-filter') ?? '',
           backgroundColor: hs?.backgroundColor ?? '',
           bodyPaddingTop: bs.paddingTop,
+          statusMeta,
+          sentinelPos: ss?.position ?? '',
+          sentinelBg: ss?.backgroundColor ?? '',
+          sentinelTop: sr?.top ?? -1,
+          sentinelWidth: sr?.width ?? 0,
         };
       });
 
+      expect(headerInfo.position).toBe('fixed');
       expect(headerInfo.top).toBe(0);
+      expect(headerInfo.left).toBe(0);
+      expect(headerInfo.width).toBe(headerInfo.innerWidth);
       expect(headerInfo.bodyPaddingTop).toBe('0px');
       expect(headerInfo.backdropFilter).toBe('none');
       expect(headerInfo.webkitBackdropFilter === '' || headerInfo.webkitBackdropFilter === 'none').toBe(true);
-      // Solid opaque ink rgb(7, 7, 13) — no alpha transparency blurring the top edge
       expect(headerInfo.backgroundColor).toBe('rgb(7, 7, 13)');
+      expect(headerInfo.statusMeta).not.toBe('black-translucent');
+      expect(headerInfo.sentinelPos).toBe('fixed');
+      expect(headerInfo.sentinelBg).toBe('rgb(7, 7, 13)');
+      expect(headerInfo.sentinelTop).toBe(0);
+      expect(headerInfo.sentinelWidth).toBe(headerInfo.innerWidth);
     } finally {
       await page.context().close();
     }

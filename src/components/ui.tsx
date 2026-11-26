@@ -22,24 +22,26 @@ export function LangPill() {
   );
 }
 
-export function BrandHeader({ actions }: { actions?: ReactNode }) {
+export function BrandHeader({ actions, wide = false }: { actions?: ReactNode; wide?: boolean }) {
   const { t } = useI18n();
   return (
-    <header className="sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-white/[0.08] bg-ink px-4 pb-2.5 pt-[calc(0.65rem+env(safe-area-inset-top))] sm:px-5">
-      <Link to="/" className="group flex items-center gap-2">
-        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] ring-1 ring-white/[0.08]">
-          <Disc3 className="h-4 w-4 text-neon-pink transition-transform duration-500 group-hover:rotate-90" />
-        </div>
-        <span className="font-display text-lg font-extrabold tracking-tight text-white">
-          SONG<span className="bg-gradient-to-r from-neon-pink to-neon-purple bg-clip-text text-transparent">STER</span>
-        </span>
-      </Link>
-      <div className="flex items-center gap-2">
-        {actions}
-        <LangPill />
-        <Link to="/settings" aria-label={t('nav.settings')} className="btn-icon h-9 w-9">
-          <Settings className="h-4 w-4" />
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-ink pt-[env(safe-area-inset-top)] transform-gpu">
+      <div className={`mx-auto flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>
+        <Link to="/" className="group flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] ring-1 ring-white/[0.08]">
+            <Disc3 className="h-4 w-4 text-neon-pink transition-transform duration-500 group-hover:rotate-90" />
+          </div>
+          <span className="font-display text-lg font-extrabold tracking-tight text-white">
+            SONG<span className="bg-gradient-to-r from-neon-pink to-neon-purple bg-clip-text text-transparent">STER</span>
+          </span>
         </Link>
+        <div className="flex items-center gap-2">
+          {actions}
+          <LangPill />
+          <Link to="/settings" aria-label={t('nav.settings')} className="btn-icon h-9 w-9">
+            <Settings className="h-4 w-4" />
+          </Link>
+        </div>
       </div>
     </header>
   );
@@ -106,23 +108,11 @@ export function Page({
 
   return (
     <div className={`relative bg-ink ${lockViewport ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-clip'}`}>
-      <div
-        className={`relative z-10 mx-auto flex flex-col px-4 ${
-          lockViewport
-            ? 'h-full pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-            : hideNav
-              ? 'min-h-dvh pb-10'
-              : 'min-h-dvh pb-24'
-        } ${wide ? 'max-w-5xl' : 'max-w-xl'}`}
-      >
-        {brandHeader ? (
-          <BrandHeader actions={actions} />
-        ) : (
-          <header
-            className={`sticky top-0 z-30 -mx-4 flex shrink-0 items-center gap-2.5 border-b border-white/[0.08] bg-ink px-4 pb-2.5 pt-[calc(0.65rem+env(safe-area-inset-top))] sm:px-5 ${
-              lockViewport ? 'mb-2' : 'mb-4'
-            }`}
-          >
+      {brandHeader ? (
+        <BrandHeader actions={actions} wide={wide} />
+      ) : (
+        <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[0.08] bg-ink pt-[env(safe-area-inset-top)] transform-gpu">
+          <div className={`mx-auto flex items-center gap-2.5 px-4 py-2.5 sm:px-5 ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>
             {back !== null && (
               <button
                 type="button"
@@ -138,8 +128,19 @@ export function Page({
               {subtitle && <p className="truncate text-xs text-zinc-400">{subtitle}</p>}
             </div>
             {actions}
-          </header>
-        )}
+          </div>
+        </header>
+      )}
+
+      <div
+        className={`relative z-10 mx-auto flex flex-col px-4 ${
+          lockViewport
+            ? 'h-full pt-[calc(3.85rem+env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            : hideNav
+              ? 'min-h-dvh pt-[calc(4.35rem+env(safe-area-inset-top))] pb-10'
+              : 'min-h-dvh pt-[calc(4.35rem+env(safe-area-inset-top))] pb-24'
+        } ${wide ? 'max-w-5xl' : 'max-w-xl'}`}
+      >
         <main className={`flex flex-1 flex-col ${lockViewport ? 'min-h-0' : ''}`}>{children}</main>
       </div>
 
