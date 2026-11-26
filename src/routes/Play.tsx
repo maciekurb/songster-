@@ -16,7 +16,6 @@ export default function Play() {
   useWakeLock(true);
   const track = deck[index];
 
-  // Desktop ArrowRight shortcut to advance to next song
   useEffect(() => {
     if (!track || showHistory) return;
     const onKey = (e: KeyboardEvent) => {
@@ -33,7 +32,7 @@ export default function Play() {
 
   if (!deck.length) {
     return (
-      <Page title={t('nav.play')} back="/" hideNav>
+      <Page title={t('nav.play')} back="/" hideNav lockViewport>
         <div className="card-panel my-auto flex flex-col items-center p-7 text-center">
           <h2 className="font-display text-lg font-bold text-white">{t('play.noGame')}</h2>
           <p className="mt-1.5 text-sm text-zinc-400">{t('play.noGameHint')}</p>
@@ -45,7 +44,6 @@ export default function Play() {
     );
   }
 
-  const ambientColor = flipped && track ? decadeColor(track.year) : '#ff2e88';
   const progressPct = deck.length > 0 ? Math.min(100, ((index + (track ? 1 : 0)) / deck.length) * 100) : 0;
 
   return (
@@ -53,7 +51,7 @@ export default function Play() {
       title={track ? t('play.songOf', { cur: index + 1, total: deck.length }) : t('play.deckFinished')}
       back="/"
       hideNav
-      ambientColor={ambientColor}
+      lockViewport
       actions={
         <button
           type="button"
@@ -71,7 +69,7 @@ export default function Play() {
       }
     >
       {/* Thin deck progress strip */}
-      <div className="-mt-2 mb-5 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+      <div className="mb-2 h-1 w-full shrink-0 overflow-hidden rounded-full bg-white/[0.08]">
         <div
           className="h-full rounded-full bg-gradient-to-r from-neon-pink via-neon-purple to-neon-cyan transition-all duration-500"
           style={{ width: `${progressPct}%` }}
@@ -79,8 +77,8 @@ export default function Play() {
       </div>
 
       {track ? (
-        <div className="flex flex-1 flex-col items-center justify-between gap-6">
-          <div className="w-full">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-between gap-2 py-1">
+          <div className="my-auto w-full">
             <PlayView
               track={track}
               trackKey={`${index}:${track.id}`}
@@ -90,10 +88,10 @@ export default function Play() {
             />
           </div>
 
-          <div className="flex w-full max-w-[356px] flex-col items-center gap-2 pb-2">
+          <div className="flex w-full max-w-[340px] shrink-0 flex-col items-center gap-1.5">
             <button
               type="button"
-              className={`w-full py-3.5 text-base ${flipped ? 'btn-primary' : 'btn-ghost text-zinc-300'}`}
+              className={`w-full py-3 text-base ${flipped ? 'btn-primary' : 'btn-ghost text-zinc-300'}`}
               onClick={() => {
                 navigator.vibrate?.(15);
                 next();
@@ -128,7 +126,6 @@ export default function Play() {
         </div>
       )}
 
-      {/* Slide-up History Sheet (keeps PlayView mounted underneath!) */}
       <BottomSheet
         open={showHistory}
         onClose={() => setShowHistory(false)}

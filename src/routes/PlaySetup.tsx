@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Clock, ListMusic, Play, Plus, QrCode, Shuffle, Sparkles } from 'lucide-react';
+import { Check, Clock, ListMusic, Play, Plus, QrCode, Shuffle, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useFeedback } from '../components/Feedback';
-import { DecadeBar, NeonRings, Page, Toggle } from '../components/ui';
+import { BottomSheet, NeonRings, Page, Toggle } from '../components/ui';
 import { BUILTIN_CATEGORIES } from '../data/builtinCategories';
 import { db, getSettings, saveSettings, type Track } from '../db/schema';
 import { useI18n } from '../lib/i18n';
@@ -34,6 +34,7 @@ export default function PlaySetup() {
   const [randomStart, setRandomStart] = useState(true);
   const [yearFrom, setYearFrom] = useState('');
   const [yearTo, setYearTo] = useState('');
+  const [optionsOpen, setOptionsOpen] = useState(false);
 
   useEffect(() => {
     getSettings().then((s) => {
@@ -97,24 +98,23 @@ export default function PlaySetup() {
     .filter((b): b is NonNullable<typeof b> => !!b);
 
   const isEmpty = categories !== undefined && categories.length === 0;
+  const yearSummary = yearFrom || yearTo ? `${yearFrom || '…'}–${yearTo || '…'}` : eraPresets[0].label;
 
   return (
-    <Page brandHeader wide={!isEmpty}>
-      {/* First-run onboarding hero when no decks exist */}
+    <Page brandHeader>
+      {/* First-run empty state */}
       {isEmpty && (
-        <div className="animate-fade-up flex flex-col items-center gap-6 py-2">
+        <div className="animate-fade-up flex flex-col items-center gap-5 py-1">
           <div className="flex flex-col items-center text-center">
-            <NeonRings size={172}>
-              <div className="flex flex-col items-center">
-                <span className="font-display text-2xl font-black tracking-tight text-white">
-                  SONG<span className="text-neon-pink">STER</span>
-                </span>
-              </div>
+            <NeonRings size={148} spinning>
+              <span className="font-display text-xl font-black tracking-tight text-white">
+                SONG<span className="text-neon-pink">STER</span>
+              </span>
             </NeonRings>
-            <h1 className="font-display mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <h1 className="font-display mt-2 text-2xl font-extrabold tracking-tight text-white">
               {t('home.welcomeTitle')}
             </h1>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">{t('home.welcomeBody')}</p>
+            <p className="mt-1.5 max-w-sm text-sm text-zinc-400">{t('home.welcomeBody')}</p>
           </div>
 
           <div className="flex w-full flex-col gap-3">
@@ -123,37 +123,24 @@ export default function PlaySetup() {
               {t('home.ctaPlaylists')}
             </Link>
 
-            <div className="mt-2">
-              <div className="mb-2.5 flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  {t('home.ctaStarter')}
-                </span>
-                <Link to="/categories" className="text-xs font-medium text-neon-cyan hover:underline">
-                  {t('nav.decks')} →
+            <div className="grid grid-cols-2 gap-2">
+              {featuredStarters.map((b) => (
+                <Link
+                  key={b.id}
+                  to={`/categories/new?builtin=${b.id}`}
+                  className="card-panel flex items-center gap-2.5 p-3 transition hover:border-neon-pink/40"
+                >
+                  <span className="text-xl">{b.emoji}</span>
+                  <span className="min-w-0 flex-1 truncate font-display text-sm font-bold text-white">
+                    {builtinName(b.id, b.name)}
+                  </span>
                 </Link>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {featuredStarters.map((b) => (
-                  <Link
-                    key={b.id}
-                    to={`/categories/new?builtin=${b.id}`}
-                    className="card-panel group flex items-center gap-3 p-3.5 transition hover:border-neon-pink/40 hover:bg-white/[0.06]"
-                  >
-                    <span className="text-2xl transition-transform group-hover:scale-110">{b.emoji}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-display text-sm font-bold text-white">
-                        {builtinName(b.id, b.name)}
-                      </span>
-                      <span className="block text-[11px] text-zinc-500">{t('decks.tapBuild')}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
+              ))}
             </div>
 
             <Link
               to="/scan"
-              className="mt-2 flex items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.12] py-3 text-sm text-zinc-400 transition hover:border-neon-cyan/40 hover:text-zinc-200"
+              className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.12] py-2.5 text-sm text-zinc-400 transition hover:border-neon-cyan/40 hover:text-zinc-200"
             >
               <QrCode className="h-4 w-4 text-neon-cyan" />
               {t('home.ctaScan')}
@@ -162,13 +149,53 @@ export default function PlaySetup() {
         </div>
       )}
 
-      {/* Main Play Setup when decks exist */}
+      {/* Clean, focused Home / Play view when decks exist */}
       {!!categories?.length && (
-        <div className="animate-fade-up grid grid-cols-1 gap-6 md:grid-cols-12 md:items-start">
-          {/* Left column: Deck mixer */}
-          <section className="flex flex-col gap-3 md:col-span-7">
+        <div className="animate-fade-up flex flex-col gap-5">
+          {/* Spinning NeonRings Hero + Instant Start & Options above the fold */}
+          <section className="flex flex-col items-center gap-4 pt-1">
+            <NeonRings size={136} spinning>
+              <div className="flex flex-col items-center text-center">
+                <span className="font-display text-xl font-black tracking-tight text-white">
+                  SONG<span className="text-neon-pink">STER</span>
+                </span>
+                <span className="mt-0.5 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
+                  {t('home.playableCount', { n: playablePool.length })}
+                </span>
+              </div>
+            </NeonRings>
+
+            <div className="flex w-full items-center gap-2">
+              <button
+                type="button"
+                className="btn-primary flex-1 py-3.5 text-base"
+                disabled={playablePool.length === 0}
+                onClick={go}
+              >
+                <Play className="h-5 w-5 fill-current" />
+                <span>{t('home.startGame')}</span>
+              </button>
+              <button
+                type="button"
+                className="btn-ghost shrink-0 flex-col gap-0.5 px-3.5 py-2 text-xs"
+                onClick={() => setOptionsOpen(true)}
+                aria-label={t('home.playbackOpts')}
+              >
+                <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                  <SlidersHorizontal className="h-4 w-4 text-neon-cyan" />
+                  {t('home.playbackOpts')}
+                </span>
+                <span className="text-[10px] text-zinc-400">
+                  {clip}s · {yearSummary}
+                </span>
+              </button>
+            </div>
+          </section>
+
+          {/* Compact Deck Selector */}
+          <section className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-sm font-bold uppercase tracking-wider text-zinc-400">
+              <h2 className="font-display text-xs font-bold uppercase tracking-wider text-zinc-400">
                 {t('home.mixDecks')}
               </h2>
               <div className="flex items-center gap-2 text-xs font-medium">
@@ -190,10 +217,9 @@ export default function PlaySetup() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-1.5">
               {categories.map((c) => {
                 const isSel = selected.has(c.id);
-                const years = c.trackIds.map((id) => allTracksMap?.get(id)?.year ?? null);
                 const b = BUILTIN_CATEGORIES.find((x) => x.id === c.id);
                 const displayName = b ? builtinName(b.id, c.name) : c.name;
 
@@ -202,55 +228,45 @@ export default function PlaySetup() {
                     key={c.id}
                     type="button"
                     onClick={() => toggleCat(c.id)}
-                    className={`card-panel group flex flex-col gap-2.5 p-3.5 text-left transition-all cursor-pointer ${
+                    className={`card-panel flex items-center gap-3 px-3.5 py-2.5 text-left transition cursor-pointer ${
                       isSel
-                        ? 'border-neon-pink/60 bg-gradient-to-r from-neon-pink/12 via-neon-purple/8 to-transparent shadow-[0_0_24px_-12px_rgba(255,46,136,0.8)]'
-                        : 'hover:border-white/[0.16] hover:bg-white/[0.04]'
+                        ? 'border-neon-pink/60 bg-neon-pink/10'
+                        : 'hover:border-white/[0.16]'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-all ${
-                          isSel
-                            ? 'border-neon-pink bg-neon-pink text-white'
-                            : 'border-white/[0.18] bg-white/[0.04] text-transparent'
-                        }`}
-                      >
-                        <Check className="h-3.5 w-3.5 stroke-[3]" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5 font-display font-bold text-white">
-                          {b ? <span>{b.emoji}</span> : <Sparkles className="h-3.5 w-3.5 shrink-0 text-neon-purple" />}
-                          <span className="truncate">{displayName}</span>
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-full bg-white/[0.06] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-zinc-300">
-                        {t('decks.songs', { n: c.trackIds.length })}
-                      </span>
-                    </div>
-                    <DecadeBar years={years} />
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                        isSel
+                          ? 'border-neon-pink bg-neon-pink text-white'
+                          : 'border-white/[0.18] bg-white/[0.04] text-transparent'
+                      }`}
+                    >
+                      <Check className="h-3.5 w-3.5 stroke-[3]" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-semibold text-white">
+                      {b ? <span>{b.emoji}</span> : <Sparkles className="h-3.5 w-3.5 shrink-0 text-neon-purple" />}
+                      <span className="truncate">{displayName}</span>
+                    </span>
+                    <span className="shrink-0 text-xs font-medium tabular-nums text-zinc-400">
+                      {c.trackIds.length}
+                    </span>
                   </button>
                 );
               })}
 
               <Link
                 to="/categories/new"
-                className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.12] py-3 text-sm font-medium text-zinc-400 transition hover:border-neon-pink/40 hover:bg-white/[0.03] hover:text-zinc-200"
+                className="mt-1 flex items-center justify-center gap-1.5 rounded-2xl border border-dashed border-white/[0.12] py-2.5 text-xs font-medium text-zinc-400 transition hover:border-neon-pink/40 hover:text-zinc-200"
               >
-                <Plus className="h-4 w-4 text-neon-pink" />
+                <Plus className="h-3.5 w-3.5 text-neon-pink" />
                 {t('home.createMore')}
               </Link>
             </div>
           </section>
 
-          {/* Right column: Game options & Start CTA */}
-          <section className="flex flex-col gap-4 md:sticky md:top-20 md:col-span-5">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-zinc-400">
-              {t('home.playbackOpts')}
-            </h2>
-
-            <div className="card-panel flex flex-col gap-5 p-4">
-              {/* Clip length */}
+          {/* Game Options Sheet (keeps Home ultra clean & uncluttered) */}
+          <BottomSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} title={t('home.playbackOpts')}>
+            <div className="flex flex-col gap-5">
               <label className="flex flex-col gap-2.5">
                 <span className="flex items-center justify-between text-sm">
                   <span className="flex items-center gap-2 font-medium text-zinc-200">
@@ -272,7 +288,6 @@ export default function PlaySetup() {
                 />
               </label>
 
-              {/* Random start */}
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-sm font-medium text-zinc-200">
@@ -284,12 +299,11 @@ export default function PlaySetup() {
                 <Toggle checked={randomStart} onChange={setRandomStart} accent="cyan" />
               </div>
 
-              {/* Year range */}
               <div className="flex flex-col gap-2.5 border-t border-white/[0.06] pt-4 text-sm">
                 <div className="flex items-center gap-2">
                   <span className="flex-1 font-medium text-zinc-200">{t('home.yearRange')}</span>
                   <input
-                    className="input w-20 py-1.5 text-center text-sm tabular-nums"
+                    className="input w-20 py-1.5 text-center tabular-nums"
                     inputMode="numeric"
                     placeholder={t('home.yearFrom')}
                     value={yearFrom}
@@ -297,7 +311,7 @@ export default function PlaySetup() {
                   />
                   <span className="text-zinc-500">–</span>
                   <input
-                    className="input w-20 py-1.5 text-center text-sm tabular-nums"
+                    className="input w-20 py-1.5 text-center tabular-nums"
                     inputMode="numeric"
                     placeholder={t('home.yearTo')}
                     value={yearTo}
@@ -318,7 +332,7 @@ export default function PlaySetup() {
                         className={`rounded-full border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
                           active
                             ? 'border-neon-cyan bg-neon-cyan/15 text-neon-cyan'
-                            : 'border-white/[0.09] bg-white/[0.03] text-zinc-400 hover:border-white/[0.18] hover:text-zinc-200'
+                            : 'border-white/[0.09] bg-white/[0.03] text-zinc-400 hover:text-zinc-200'
                         }`}
                       >
                         {era.label}
@@ -328,20 +342,7 @@ export default function PlaySetup() {
                 </div>
               </div>
             </div>
-
-            <button
-              type="button"
-              className="btn-primary w-full py-4 text-base"
-              disabled={playablePool.length === 0}
-              onClick={go}
-            >
-              <Play className="h-5 w-5 fill-current" />
-              <span>{t('home.startGame')}</span>
-              <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-bold tabular-nums">
-                {t('home.playableCount', { n: playablePool.length })}
-              </span>
-            </button>
-          </section>
+          </BottomSheet>
         </div>
       )}
     </Page>

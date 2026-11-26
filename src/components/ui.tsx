@@ -25,17 +25,14 @@ export function LangPill() {
 export function BrandHeader({ actions }: { actions?: ReactNode }) {
   const { t } = useI18n();
   return (
-    <header className="sticky top-0 z-30 -mx-4 mb-5 flex items-center justify-between gap-3 bg-ink/80 px-4 py-3 backdrop-blur-xl border-b border-white/[0.06] sm:mx-0 sm:rounded-b-2xl sm:border-x sm:px-5">
-      <Link to="/" className="flex items-center gap-2.5 group">
-        <div className="relative flex h-9 w-9 items-center justify-center">
-          <NeonRings size={38} spinning={false} />
-          <Disc3 className="relative h-4 w-4 text-neon-pink transition-transform duration-500 group-hover:rotate-90" />
+    <header className="sticky top-0 z-30 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-white/[0.08] bg-ink px-4 pb-2.5 pt-[calc(0.65rem+env(safe-area-inset-top))] sm:px-5">
+      <Link to="/" className="group flex items-center gap-2">
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] ring-1 ring-white/[0.08]">
+          <Disc3 className="h-4 w-4 text-neon-pink transition-transform duration-500 group-hover:rotate-90" />
         </div>
-        <div className="leading-none">
-          <span className="font-display text-xl font-extrabold tracking-tight text-white">
-            SONG<span className="bg-gradient-to-r from-neon-pink to-neon-purple bg-clip-text text-transparent">STER</span>
-          </span>
-        </div>
+        <span className="font-display text-lg font-extrabold tracking-tight text-white">
+          SONG<span className="bg-gradient-to-r from-neon-pink to-neon-purple bg-clip-text text-transparent">STER</span>
+        </span>
       </Link>
       <div className="flex items-center gap-2">
         {actions}
@@ -61,20 +58,20 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Primary navigation"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))]"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.08] bg-ink px-3 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
-      <div className="glass-bar pointer-events-auto grid w-full max-w-md grid-cols-4 gap-1 rounded-3xl p-1.5">
+      <div className="mx-auto grid w-full max-w-md grid-cols-4 gap-1">
         {items.map(({ to, label, icon: Icon, active }) => (
           <NavLink
             key={to}
             to={to}
-            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-semibold transition-all ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-all ${
               active
-                ? 'bg-gradient-to-b from-neon-pink/25 to-neon-purple/15 text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.16)]'
+                ? 'bg-white/[0.08] text-white'
                 : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
             }`}
           >
-            <Icon className={`h-[18px] w-[18px] transition-transform ${active ? 'scale-110 text-neon-pink' : ''}`} />
+            <Icon className={`h-[18px] w-[18px] transition-transform ${active ? 'scale-105 text-neon-pink' : ''}`} />
             <span>{label}</span>
           </NavLink>
         ))}
@@ -92,7 +89,7 @@ export function Page({
   wide = false,
   hideNav = false,
   brandHeader = false,
-  ambientColor,
+  lockViewport = false,
 }: {
   title?: string;
   subtitle?: string;
@@ -102,29 +99,30 @@ export function Page({
   wide?: boolean;
   hideNav?: boolean;
   brandHeader?: boolean;
-  ambientColor?: string;
+  lockViewport?: boolean;
 }) {
   const nav = useNavigate();
   const { t } = useI18n();
 
   return (
-    <div className="relative min-h-dvh overflow-x-clip">
-      {/* Dynamic ambient mood glow */}
-      {ambientColor && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-700"
-          style={{
-            background: `radial-gradient(46rem 34rem at 50% 24%, ${ambientColor}30, transparent 70%)`,
-          }}
-        />
-      )}
-
-      <div className={`relative z-10 mx-auto flex min-h-dvh flex-col px-4 ${hideNav ? 'pb-10' : 'pb-28'} ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>
+    <div className={`relative bg-ink ${lockViewport ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-clip'}`}>
+      <div
+        className={`relative z-10 mx-auto flex flex-col px-4 ${
+          lockViewport
+            ? 'h-full pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            : hideNav
+              ? 'min-h-dvh pb-10'
+              : 'min-h-dvh pb-24'
+        } ${wide ? 'max-w-5xl' : 'max-w-xl'}`}
+      >
         {brandHeader ? (
           <BrandHeader actions={actions} />
         ) : (
-          <header className="sticky top-0 z-30 -mx-4 mb-5 flex items-center gap-2.5 border-b border-white/[0.06] bg-ink/80 px-4 py-3 backdrop-blur-xl sm:mx-0 sm:rounded-b-2xl sm:border-x sm:px-5">
+          <header
+            className={`sticky top-0 z-30 -mx-4 flex shrink-0 items-center gap-2.5 border-b border-white/[0.08] bg-ink px-4 pb-2.5 pt-[calc(0.65rem+env(safe-area-inset-top))] sm:px-5 ${
+              lockViewport ? 'mb-2' : 'mb-4'
+            }`}
+          >
             {back !== null && (
               <button
                 type="button"
@@ -142,7 +140,7 @@ export function Page({
             {actions}
           </header>
         )}
-        <main className="flex flex-1 flex-col">{children}</main>
+        <main className={`flex flex-1 flex-col ${lockViewport ? 'min-h-0' : ''}`}>{children}</main>
       </div>
 
       {!hideNav && <BottomNav />}
@@ -150,7 +148,17 @@ export function Page({
   );
 }
 
-export function NeonRings({ size = 260, spinning = true, children }: { size?: number; spinning?: boolean; children?: ReactNode }) {
+export function NeonRings({
+  size = 260,
+  fluid = false,
+  spinning = true,
+  children,
+}: {
+  size?: number;
+  fluid?: boolean;
+  spinning?: boolean;
+  children?: ReactNode;
+}) {
   const rings = [
     { r: 46, c: '#ff2e88', d: '195 94', o: 0, cls: 'spin-a', w: 1.7 },
     { r: 40.5, c: '#22d3ee', d: '145 110', o: 95, cls: 'spin-b', w: 1.5 },
@@ -159,13 +167,15 @@ export function NeonRings({ size = 260, spinning = true, children }: { size?: nu
     { r: 24, c: '#fb923c', d: '66 85', o: 60, cls: 'spin-b', w: 1.3 },
   ];
   return (
-    <div className={`relative ${spinning ? '' : 'paused'}`} style={{ width: size, height: size }}>
+    <div
+      className={`relative ${spinning ? '' : 'paused'} ${fluid ? 'h-full w-full' : ''}`}
+      style={fluid ? undefined : { width: size, height: size }}
+    >
       <svg
         viewBox="0 0 100 100"
         className="absolute inset-0 h-full w-full"
         style={{ filter: 'drop-shadow(0 0 6px rgba(255,46,136,0.45))' }}
       >
-        {/* Subtle vinyl grooves */}
         <circle cx="50" cy="50" r="48.5" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="0.4" />
         <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="0.35" />
         <circle cx="50" cy="50" r="27" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="0.35" />
@@ -191,7 +201,7 @@ export function NeonRings({ size = 260, spinning = true, children }: { size?: nu
 }
 
 export function Equalizer({ playing, size = 'md' }: { playing: boolean; size?: 'sm' | 'md' }) {
-  const h = size === 'sm' ? 'h-3.5' : 'h-6';
+  const h = size === 'sm' ? 'h-3.5' : 'h-5';
   const w = size === 'sm' ? 'w-0.5' : 'w-1';
   const colors = ['bg-neon-pink', 'bg-neon-purple', 'bg-neon-cyan', 'bg-neon-yellow', 'bg-neon-pink'];
   return (
@@ -210,7 +220,7 @@ export function Equalizer({ playing, size = 'md' }: { playing: boolean; size?: '
 
 export function ProgressRing({
   progress,
-  size = 84,
+  size = 76,
   active = false,
   children,
 }: {
@@ -295,49 +305,45 @@ export function CardBackFace({ track }: { track: Pick<Track, 'artist' | 'title' 
 
   return (
     <div
-      className="relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[2rem] p-6 text-center text-black shadow-[0_24px_60px_-14px_rgba(0,0,0,0.8)] ring-1 ring-white/25"
+      className="relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[1.75rem] p-5 text-center text-black shadow-[0_20px_50px_-14px_rgba(0,0,0,0.85)] ring-1 ring-white/25"
       style={{
         background: `linear-gradient(155deg, ${base} 0%, ${base}dd 65%, rgba(0,0,0,0.28) 100%), ${base}`,
       }}
     >
-      {/* Subtle glossy sheen */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{ background: 'radial-gradient(circle at 20% 10%, rgba(255,255,255,0.34), transparent 52%)' }}
       />
 
-      {/* Top: Artist + optional framed cover art */}
-      <div className="relative z-10 flex w-full items-center justify-center gap-2.5">
+      <div className="relative z-10 flex w-full items-center justify-center gap-2">
         {track.coverUrl && (
           <img
             src={track.coverUrl}
             alt=""
-            className="h-11 w-11 shrink-0 rounded-xl object-cover shadow-md ring-2 ring-black/15"
+            className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-md ring-2 ring-black/15"
           />
         )}
-        <div className={`min-w-0 font-display text-lg font-extrabold leading-tight line-clamp-2 ${track.coverUrl ? 'text-left' : 'text-center'}`}>
+        <div className={`min-w-0 font-display text-base font-extrabold leading-tight line-clamp-2 sm:text-lg ${track.coverUrl ? 'text-left' : 'text-center'}`}>
           {track.artist}
         </div>
       </div>
 
-      {/* Center: Hero Year */}
       <div className="relative z-10 flex flex-col items-center">
-        <div className="font-display text-[5.1rem] leading-none font-black tracking-tighter drop-shadow-[0_2px_0_rgba(255,255,255,0.22)]">
+        <div className="font-display text-[clamp(3.4rem,13vw,4.9rem)] leading-none font-black tracking-tighter drop-shadow-[0_2px_0_rgba(255,255,255,0.22)]">
           {track.year ?? '????'}
         </div>
         {track.yearUncertain && (
-          <div className="mt-1.5 rounded-full bg-black/15 px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase backdrop-blur-xs">
+          <div className="mt-1 rounded-full bg-black/15 px-2.5 py-0.5 text-[10px] font-bold tracking-wide uppercase">
             {t('play.yearUncertain')}
           </div>
         )}
       </div>
 
-      {/* Bottom: Song title + underlined work (game / movie / TV series) */}
       <div className="relative z-10 w-full">
-        <div className="text-base font-bold italic leading-snug line-clamp-2">{track.title}</div>
+        <div className="text-sm font-bold italic leading-snug line-clamp-2 sm:text-base">{track.title}</div>
         {track.work && (
-          <div className="mt-1.5 inline-block max-w-full truncate rounded-full bg-black/15 px-3 py-0.5 text-xs font-bold underline decoration-black/75 decoration-2 underline-offset-2">
+          <div className="mt-1 inline-block max-w-full truncate rounded-full bg-black/15 px-2.5 py-0.5 text-[11px] font-semibold">
             {track.work}
           </div>
         )}
@@ -364,7 +370,7 @@ export function FlipCard({
   };
   return (
     <div
-      className="flip mx-auto aspect-square w-full max-w-[330px] cursor-pointer select-none sm:max-w-[356px]"
+      className="flip mx-auto aspect-square w-[min(78vw,310px,41dvh)] cursor-pointer select-none"
       onClick={trigger}
       role="button"
       tabIndex={0}
@@ -408,7 +414,7 @@ export function BottomSheet({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

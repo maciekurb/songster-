@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, Eye, EyeOff, Loader2, MessageSquareQuote, Play, Square, Video } from 'lucide-react';
 import type { Track } from '../db/schema';
 import { useI18n } from '../lib/i18n';
+import { decadeColor } from '../lib/year';
 import { audio, type PlayerState } from '../services/audio';
 import { getLyricHint } from '../sources/lrclib';
 import { resolveStreamingLinks, type StreamingLinks } from '../sources/songlink';
@@ -68,7 +69,6 @@ export function PlayView({
     else audio.play();
   }, [st.playing, st.ready]);
 
-  // Desktop keyboard shortcuts: Space = Play/Stop, Enter / F = Flip
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -103,29 +103,20 @@ export function PlayView({
   const statusText = !st.ready && !st.error ? t('play.loadingClip') : st.playing ? t('play.playingNow') : t('play.readyPlay');
 
   const front = (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[2rem] bg-gradient-to-b from-[#161626] via-[#0d0d17] to-[#06060b] shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.12]">
-      {/* Subtle radial vinyl sheen */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: st.playing
-            ? 'radial-gradient(circle at 50% 45%, rgba(255,46,136,0.16), transparent 62%)'
-            : 'radial-gradient(circle at 50% 25%, rgba(255,255,255,0.06), transparent 55%)',
-        }}
-      />
+    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-[1.75rem] bg-gradient-to-b from-[#161626] via-[#0d0d17] to-[#06060b] shadow-[0_20px_50px_-14px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.12]">
+      <div className="h-[82%] w-[82%]">
+        <NeonRings fluid spinning={st.playing}>
+          <div className="flex flex-col items-center gap-1.5 text-center">
+            <Equalizer playing={st.playing} />
+            <div className="font-display text-3xl font-black tracking-tight text-white/95 sm:text-4xl">?</div>
+            <span className="rounded-full border border-white/[0.1] bg-black/50 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-zinc-300">
+              {statusText}
+            </span>
+          </div>
+        </NeonRings>
+      </div>
 
-      <NeonRings size={264} spinning={st.playing}>
-        <div className="flex flex-col items-center gap-2 text-center">
-          <Equalizer playing={st.playing} />
-          <div className="font-display text-4xl font-black tracking-tight text-white/95">?</div>
-          <span className="rounded-full border border-white/[0.1] bg-black/40 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-300 backdrop-blur-xs">
-            {statusText}
-          </span>
-        </div>
-      </NeonRings>
-
-      <div className="absolute bottom-4 text-[11px] font-medium tracking-wider text-zinc-500 uppercase">
+      <div className="absolute bottom-3 text-[10px] font-medium tracking-wider text-zinc-500 uppercase">
         {t('play.tapReveal')}
       </div>
     </div>
@@ -134,17 +125,26 @@ export function PlayView({
   const hasAnyLink = !!(links.data?.spotify || links.data?.appleMusic || links.data?.youtubeMusic || links.data?.deezer);
 
   return (
-    <div className="flex flex-col items-center gap-5">
-      <FlipCard flipped={flipped} onFlip={() => setFlipped((f) => !f)} front={front} back={<CardBackFace track={track} />} />
+    <div className="flex flex-col items-center gap-3.5">
+      <div className="relative">
+        {/* Contained subtle halo strictly behind the card when revealed — never touches viewport edges */}
+        {flipped && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-3 -z-10 rounded-[2.5rem] opacity-30 blur-2xl transition-opacity duration-500"
+            style={{ backgroundColor: decadeColor(track.year) }}
+          />
+        )}
+        <FlipCard flipped={flipped} onFlip={() => setFlipped((f) => !f)} front={front} back={<CardBackFace track={track} />} />
+      </div>
 
       {/* Thumb-zone Control Deck */}
-      <div className="grid w-full max-w-[356px] grid-cols-3 items-center gap-2">
-        {/* Left action: Lyric hint before reveal, Streaming links after reveal */}
+      <div className="grid w-full max-w-[340px] grid-cols-3 items-center gap-2">
         <div className="flex justify-start">
           {!flipped ? (
             <button
               type="button"
-              className="btn-ghost flex-col gap-1 px-3 py-2.5 text-[11px] font-medium text-zinc-300"
+              className="btn-ghost flex-col gap-1 px-2.5 py-2 text-[11px] font-medium text-zinc-300"
               disabled={hint.status === 'loading'}
               onClick={loadHint}
             >
@@ -153,12 +153,12 @@ export function PlayView({
               ) : (
                 <MessageSquareQuote className="h-4 w-4 text-neon-cyan" />
               )}
-              <span className="max-w-[84px] truncate">{t('play.lyricHint')}</span>
+              <span className="max-w-[82px] truncate">{t('play.lyricHint')}</span>
             </button>
           ) : track.deezerId ? (
             <button
               type="button"
-              className="btn-ghost flex-col gap-1 px-3 py-2.5 text-[11px] font-medium text-zinc-300"
+              className="btn-ghost flex-col gap-1 px-2.5 py-2 text-[11px] font-medium text-zinc-300"
               disabled={links.status === 'loading'}
               onClick={loadLinks}
             >
@@ -167,14 +167,13 @@ export function PlayView({
               ) : (
                 <ExternalLink className="h-4 w-4 text-neon-cyan" />
               )}
-              <span className="max-w-[84px] truncate">{t('play.streamingOpen')}</span>
+              <span className="max-w-[82px] truncate">{t('play.streamingOpen')}</span>
             </button>
           ) : (
             <div />
           )}
         </div>
 
-        {/* Center Hero Play/Stop Button */}
         <div className="flex justify-center">
           <button
             type="button"
@@ -183,31 +182,30 @@ export function PlayView({
             onClick={togglePlay}
             aria-label={st.playing ? t('play.stopClipAria') : t('play.playClipAria')}
           >
-            <ProgressRing progress={st.progress} size={88} active={st.playing}>
+            <ProgressRing progress={st.progress} size={76} active={st.playing}>
               <div
-                className={`flex h-16 w-16 items-center justify-center rounded-full transition-all ${
+                className={`flex h-14 w-14 items-center justify-center rounded-full transition-all ${
                   st.playing
-                    ? 'bg-white text-ink shadow-[0_0_28px_-4px_rgba(34,211,238,0.9)]'
-                    : 'bg-gradient-to-br from-neon-pink to-neon-purple text-white shadow-[0_10px_28px_-6px_rgba(255,46,136,0.75)] group-hover:brightness-110'
+                    ? 'bg-white text-ink shadow-[0_0_24px_-4px_rgba(34,211,238,0.9)]'
+                    : 'bg-gradient-to-br from-neon-pink to-neon-purple text-white shadow-[0_8px_24px_-6px_rgba(255,46,136,0.75)] group-hover:brightness-110'
                 }`}
               >
                 {!st.ready && !st.error ? (
-                  <Loader2 className="h-6 w-6 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                 ) : st.playing ? (
-                  <Square className="h-6 w-6 fill-current" />
+                  <Square className="h-5 w-5 fill-current" />
                 ) : (
-                  <Play className="ml-0.5 h-7 w-7 fill-current" />
+                  <Play className="ml-0.5 h-6 w-6 fill-current" />
                 )}
               </div>
             </ProgressRing>
           </button>
         </div>
 
-        {/* Right action: Reveal / Hide */}
         <div className="flex justify-end">
           <button
             type="button"
-            className="btn-ghost flex-col gap-1 px-3 py-2.5 text-[11px] font-medium text-zinc-300"
+            className="btn-ghost flex-col gap-1 px-2.5 py-2 text-[11px] font-medium text-zinc-300"
             onClick={() => {
               navigator.vibrate?.(18);
               setFlipped((f) => !f);
@@ -219,9 +217,9 @@ export function PlayView({
         </div>
       </div>
 
-      {/* Lyric Hint Drawer */}
+      {/* Lyric Hint */}
       {!flipped && hint.status === 'done' && (
-        <div className="card-panel animate-fade-up w-full max-w-[356px] px-4 py-3 text-center text-xs leading-relaxed italic text-zinc-200">
+        <div className="card-panel animate-fade-up max-h-16 w-full max-w-[340px] overflow-y-auto px-3 py-2 text-center text-xs leading-snug italic text-zinc-200">
           {hint.lines.length ? (
             hint.lines.map((l, i) => <div key={i}>“{l}”</div>)
           ) : (
@@ -230,9 +228,9 @@ export function PlayView({
         </div>
       )}
 
-      {/* Streaming Links Row */}
+      {/* Streaming Links */}
       {flipped && links.status === 'done' && (
-        <div className="animate-fade-up flex flex-wrap items-center justify-center gap-2 text-xs">
+        <div className="animate-fade-up flex flex-wrap items-center justify-center gap-1.5 text-xs">
           {hasAnyLink ? (
             <>
               {links.data?.spotify && (
@@ -240,7 +238,7 @@ export function PlayView({
                   href={links.data.spotify}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-400/10 px-3 py-1 font-medium text-emerald-300 transition hover:bg-emerald-400/20"
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-400/10 px-2.5 py-1 font-medium text-emerald-300"
                 >
                   Spotify <ExternalLink className="h-3 w-3" />
                 </a>
@@ -250,7 +248,7 @@ export function PlayView({
                   href={links.data.appleMusic}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-neon-pink/35 bg-neon-pink/10 px-3 py-1 font-medium text-pink-300 transition hover:bg-neon-pink/20"
+                  className="inline-flex items-center gap-1 rounded-full border border-neon-pink/35 bg-neon-pink/10 px-2.5 py-1 font-medium text-pink-300"
                 >
                   Apple Music <ExternalLink className="h-3 w-3" />
                 </a>
@@ -260,7 +258,7 @@ export function PlayView({
                   href={links.data.youtubeMusic}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-neon-orange/35 bg-neon-orange/10 px-3 py-1 font-medium text-orange-300 transition hover:bg-neon-orange/20"
+                  className="inline-flex items-center gap-1 rounded-full border border-neon-orange/35 bg-neon-orange/10 px-2.5 py-1 font-medium text-orange-300"
                 >
                   YouTube Music <ExternalLink className="h-3 w-3" />
                 </a>
@@ -270,7 +268,7 @@ export function PlayView({
                   href={links.data.deezer}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-neon-purple/35 bg-neon-purple/10 px-3 py-1 font-medium text-purple-300 transition hover:bg-neon-purple/20"
+                  className="inline-flex items-center gap-1 rounded-full border border-neon-purple/35 bg-neon-purple/10 px-2.5 py-1 font-medium text-purple-300"
                 >
                   Deezer <ExternalLink className="h-3 w-3" />
                 </a>
@@ -283,7 +281,7 @@ export function PlayView({
       )}
 
       {st.error && (
-        <p className="card-panel max-w-sm border-neon-orange/30 bg-neon-orange/10 px-3.5 py-2 text-center text-xs text-neon-orange">
+        <p className="card-panel max-w-sm border-neon-orange/30 bg-neon-orange/10 px-3 py-1.5 text-center text-xs text-neon-orange">
           {st.error}
         </p>
       )}

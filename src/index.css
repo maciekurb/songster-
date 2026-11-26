@@ -21,22 +21,27 @@ body,
   background-color: var(--color-ink);
   color: #f4f4f7;
   font-family: var(--font-sans);
+  overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  overscroll-behavior-y: none;
-  background-image:
-    radial-gradient(60rem 40rem at 15% -10%, rgba(255, 46, 136, 0.11), transparent 60%),
-    radial-gradient(50rem 36rem at 90% 5%, rgba(34, 211, 238, 0.09), transparent 58%),
-    radial-gradient(45rem 35rem at 50% 105%, rgba(168, 85, 247, 0.08), transparent 60%);
-  background-attachment: fixed;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background-image: none;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 .font-display {
   font-family: var(--font-display);
+}
+
+/* Prevent iOS Safari viewport auto-zoom when focusing inputs/selects */
+@media (max-width: 767px) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* Custom sleek range input */
@@ -86,13 +91,13 @@ input[type="range"]::-moz-range-thumb {
   @apply inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.05] text-zinc-200 border border-white/[0.08] transition hover:bg-white/[0.1] hover:text-white active:scale-95 cursor-pointer;
 }
 @utility input {
-  @apply w-full rounded-xl bg-white/[0.05] border border-white/[0.1] px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-500 outline-none transition focus:border-neon-cyan/80 focus:bg-white/[0.07] focus:ring-2 focus:ring-neon-cyan/20;
+  @apply w-full rounded-xl bg-white/[0.05] border border-white/[0.1] px-3.5 py-2.5 text-base text-zinc-100 placeholder:text-zinc-500 outline-none transition focus:border-neon-cyan/80 focus:bg-white/[0.07] focus:ring-2 focus:ring-neon-cyan/20;
 }
 @utility card-panel {
-  @apply rounded-2xl bg-panel/80 backdrop-blur-md border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)];
+  @apply rounded-2xl bg-panel border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)];
 }
 @utility glass-bar {
-  @apply bg-[#0e0e18]/85 backdrop-blur-xl border border-white/[0.1] shadow-[0_12px_40px_-8px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)];
+  @apply bg-[#0e0e18] border border-white/[0.1] shadow-[0_12px_40px_-8px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)];
 }
 
 /* 3D Flip Card */

@@ -37,7 +37,7 @@ export default function Scan() {
   }, [nav]);
 
   return (
-    <Page brandHeader ambientColor="#22d3ee">
+    <Page brandHeader>
       <div className="animate-fade-up flex flex-col gap-5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-neon-cyan/15 text-neon-cyan ring-1 ring-neon-cyan/25">

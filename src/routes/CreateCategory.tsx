@@ -481,7 +481,7 @@ export default function CreateCategory() {
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-zinc-400">{t('create.deckName')}</span>
           <input
-            className="input text-sm"
+            className="input"
             placeholder={suggestedName || t('create.deckNamePh')}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -518,7 +518,7 @@ export default function CreateCategory() {
           <div className="flex items-center gap-2">
             <span className="flex-1 text-xs font-medium text-zinc-300">{t('create.origYears')}</span>
             <input
-              className="input w-20 py-1.5 text-center text-xs tabular-nums"
+              className="input w-20 py-1.5 text-center tabular-nums"
               inputMode="numeric"
               placeholder={t('home.yearFrom')}
               value={yearFrom}
@@ -526,7 +526,7 @@ export default function CreateCategory() {
             />
             <span className="text-zinc-500">–</span>
             <input
-              className="input w-20 py-1.5 text-center text-xs tabular-nums"
+              className="input w-20 py-1.5 text-center tabular-nums"
               inputMode="numeric"
               placeholder={t('home.yearTo')}
               value={yearTo}
@@ -635,8 +635,7 @@ export default function CreateCategory() {
                     <div className="relative flex-1">
                       <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                       <input
-                        className="input pl-10 text-sm"
-                        autoFocus
+                        className="input pl-10"
                         placeholder={t('create.searchPlaceholder')}
                         value={plQuery}
                         onChange={(e) => setPlQuery(e.target.value)}
@@ -958,7 +957,6 @@ export default function CreateCategory() {
                   </span>
                   <input
                     className="input text-base"
-                    autoFocus
                     placeholder={t('create.topicPlaceholder')}
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
@@ -982,7 +980,7 @@ export default function CreateCategory() {
                 <label className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium text-zinc-400">{t('create.deckName')}</span>
                   <input
-                    className="input text-sm"
+                    className="input"
                     placeholder={prompt || t('create.deckNamePh')}
                     value={name}
                     onChange={(e) => setName(e.target.value)}

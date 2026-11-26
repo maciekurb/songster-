@@ -83,8 +83,62 @@ export default function Categories() {
         </Link>
       }
     >
-      <div className="animate-fade-up flex flex-col gap-8">
-        {/* Your Decks */}
+      <div className="animate-fade-up flex flex-col gap-7">
+        {/* Built-in Starter Packs — on top */}
+        <section>
+          <h2 className="font-display mb-3 text-sm font-bold uppercase tracking-wider text-zinc-400">
+            {t('decks.builtin')}
+          </h2>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+            {BUILTIN_CATEGORIES.map((b, idx) => {
+              const builtCat = builtMap.get(b.id);
+              const accent = PACK_ACCENTS[idx % PACK_ACCENTS.length];
+              const years = builtCat ? builtCat.trackIds.map((id) => tracksMap?.get(id)?.year ?? null) : [];
+              return (
+                <Link
+                  key={b.id}
+                  to={builtCat ? `/categories/${b.id}` : `/categories/new?builtin=${b.id}`}
+                  className={`group relative flex flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border bg-gradient-to-br p-3 transition hover:brightness-110 ${accent}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-2xl">{b.emoji}</span>
+                    {builtCat ? (
+                      <button
+                        type="button"
+                        onClick={(e) => quickPlay(e, builtCat)}
+                        aria-label={t('decks.quickPlay')}
+                        className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/40 text-white transition hover:bg-neon-pink cursor-pointer"
+                      >
+                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
+                      </button>
+                    ) : (
+                      <ChevronRight className="h-4 w-4 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white/80" />
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <span className="font-display text-sm font-bold leading-snug text-white">
+                      {builtinName(b.id, b.name)}
+                    </span>
+                    {builtCat ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" />
+                          {t('decks.songs', { n: builtCat.trackIds.length })}
+                        </span>
+                        <DecadeBar years={years} />
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-zinc-300/75">{t('decks.tapBuild')}</span>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Your Custom Decks */}
         <section>
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-display text-sm font-bold uppercase tracking-wider text-zinc-400">
@@ -124,10 +178,10 @@ export default function Categories() {
                   <Link
                     key={c.id}
                     to={`/categories/${c.id}`}
-                    className="card-panel group flex flex-col gap-3 p-4 transition hover:border-neon-pink/40 hover:bg-white/[0.04]"
+                    className="card-panel group flex flex-col gap-3 p-4 transition hover:border-neon-pink/40"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-neon-pink/25 to-neon-purple/25 text-neon-pink ring-1 ring-white/10">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-neon-pink/25 to-neon-purple/25 text-neon-pink ring-1 ring-white/10">
                         {isPlaylists ? <ListMusic className="h-5 w-5" /> : <Sparkles className="h-5 w-5 text-neon-purple" />}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -160,67 +214,13 @@ export default function Categories() {
 
               <Link
                 to="/categories/new"
-                className="flex min-h-[104px] items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.14] bg-white/[0.02] p-4 text-sm font-medium text-zinc-400 transition hover:border-neon-pink/40 hover:bg-white/[0.04] hover:text-zinc-200"
+                className="flex min-h-[96px] items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.14] bg-white/[0.02] p-4 text-sm font-medium text-zinc-400 transition hover:border-neon-pink/40 hover:text-zinc-200"
               >
                 <Plus className="h-4 w-4 text-neon-pink" />
                 {t('decks.createTile')}
               </Link>
             </div>
           )}
-        </section>
-
-        {/* Built-in Starter Packs */}
-        <section>
-          <h2 className="font-display mb-3 text-sm font-bold uppercase tracking-wider text-zinc-400">
-            {t('decks.builtin')}
-          </h2>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-            {BUILTIN_CATEGORIES.map((b, idx) => {
-              const builtCat = builtMap.get(b.id);
-              const accent = PACK_ACCENTS[idx % PACK_ACCENTS.length];
-              const years = builtCat ? builtCat.trackIds.map((id) => tracksMap?.get(id)?.year ?? null) : [];
-              return (
-                <Link
-                  key={b.id}
-                  to={builtCat ? `/categories/${b.id}` : `/categories/new?builtin=${b.id}`}
-                  className={`group relative flex flex-col justify-between gap-3 overflow-hidden rounded-2xl border bg-gradient-to-br p-3.5 transition hover:scale-[1.01] hover:brightness-110 ${accent}`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-2xl transition-transform group-hover:scale-110">{b.emoji}</span>
-                    {builtCat ? (
-                      <button
-                        type="button"
-                        onClick={(e) => quickPlay(e, builtCat)}
-                        aria-label={t('decks.quickPlay')}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl bg-black/35 text-white backdrop-blur-xs transition hover:bg-neon-pink cursor-pointer"
-                      >
-                        <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
-                      </button>
-                    ) : (
-                      <ChevronRight className="h-4 w-4 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white/80" />
-                    )}
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <span className="font-display text-sm font-bold leading-snug text-white">
-                      {builtinName(b.id, b.name)}
-                    </span>
-                    {builtCat ? (
-                      <>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
-                          <CheckCircle2 className="h-3 w-3" />
-                          {t('decks.songs', { n: builtCat.trackIds.length })}
-                        </span>
-                        <DecadeBar years={years} />
-                      </>
-                    ) : (
-                      <span className="text-[11px] text-zinc-300/75">{t('decks.tapBuild')}</span>
-                    )}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
         </section>
       </div>
     </Page>
