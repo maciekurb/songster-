@@ -1,21 +1,23 @@
 """
-Build Songster's offline MusicBrainz index from the full data dump (CC0).
+Build Songster's local MusicBrainz database shards from the official CC0 data dump.
 
 Streams mbdump.tar.bz2 straight from the MetaBrainz server (or a local file), verifying its
-SHA-256 on the fly, and writes small JSON shards to public/mbdata/:
+SHA-256 on the fly, and writes compact JSON shards to public/mbdata/:
 
-  y/<xx>.json  most-released songs:        [[artist, title, year], ...]   (sharded by artist)
-  s/<xx>.json  soundtrack albums:          [[title, artist, year, [tracks...]], ...]  (by title)
-  c/<xx>.json  composers' soundtracks:     {artist: [[title, year], ...]}  (by artist)
+  y/<xxx>.json  dated songs (>= min-count releases): {artistKey: {titleKey: year}}
+                uniformly hash-sharded across --buckets (default 2048) FNV-1a buckets
+  s/<xx>.json   soundtrack albums:                   [[title, artist, year, [tracks...]], ...]
+  c/<xx>.json   composers' soundtracks:              {artist: [[title, year], ...]}
   manifest.json
 
-Nothing large is written to disk: the archive is never saved; only the recording names are
-spilled to a temporary gzip file (~0.5 GB) and deleted afterwards.
+Nothing huge is kept in RAM: the archive is never saved to disk; recording names are spilled
+to a temporary gzip file (~0.5 GB) and partitioned into 16 hash buckets on disk before
+aggregating per-song release counts (so split recording IDs are merged before --min-count).
 
 Usage:
-  python -I scripts/build-mb-index.py                     # latest dump from data.metabrainz.org
+  python -I scripts/build-mb-index.py                     # latest dump, all >= 2-release songs
   python -I scripts/build-mb-index.py --file mbdump.tar.bz2
-  python -I scripts/build-mb-index.py --songs 500000      # size of the years table
+  python -I scripts/build-mb-index.py --min-count 1       # every dated song in MusicBrainz
 """
 from __future__ import annotations
 
@@ -38,13 +40,16 @@ from collections import defaultdict
 import numpy as np
 
 BASE = 'https://data.metabrainz.org/pub/musicbrainz/data/fullexport'
-UA = 'songster-index-builder/1.0 (offline index for a music quiz app)'
+UA = 'songster-index-builder/2.0 (offline index for a music quiz app)'
 NULL = '\\N'
 TABLES = {
     'artist_credit', 'medium', 'recording', 'release', 'release_country', 'release_group',
     'release_group_secondary_type', 'release_group_secondary_type_join', 'release_unknown_country', 'track',
 }
 MAX_TRACKS = 40
+MIN_YEAR = 1900
+MAX_YEAR = int(time.strftime('%Y')) + 1
+PARTITIONS = 16
 
 t0 = time.time()
 
@@ -53,10 +58,81 @@ def log(msg: str) -> None:
     print(f'[{time.time() - t0:7.0f}s] {msg}', flush=True)
 
 
-# ---------- shard naming (must match src/sources/mbLocal.ts shardOf) ----------
+# ---------- normalization & shard naming (must match src/sources/mbLocal.ts) ----------
+FEAT_SPLIT_RE = re.compile(r'\s+(?:feat\.?|ft\.?|featuring|&|and|x|with|,)\s+', re.I)
+CLEAN_FROM_PARENS_RE = re.compile(r'\s*[(\[]\s*from\s+(?:the\s+)?["“\'‘].*?["”\'’].*?[)\]]', re.I)
+CLEAN_FROM_ST_RE = re.compile(
+    r'\s*[(\[]\s*from\s+the\s+.*?(?:soundtrack|score|motion picture|video game|series).*?[)\]]',
+    re.I,
+)
+CLEAN_FROM_DASH_RE = re.compile(r'\s+[-–]\s+from\s+["“].*$', re.I)
+TITLE_PARENS_RE = re.compile(
+    r'\s*[(\[].*?(?:remaster|version|edit|mix|mono|stereo|live|from|feat|ft\.|theme|soundtrack|ost|deluxe|anniversary).*?[)\]]',
+    re.I,
+)
+TITLE_DASH_RE = re.compile(r'\s+-\s+.*(?:remaster|version|edit|mix|live|mono|stereo).*$', re.I)
+NON_ALNUM_RE = re.compile(r'[^a-z0-9 ]+')
+SPACES_RE = re.compile(r'\s+')
+SKIP_ARTIST_RE = re.compile(
+    r'^(?:various(?:\s+artists)?|\[unknown\]|\[no artist\]|\[dialogue\]|\[traditional\]|v\.?a\.?)$',
+    re.I,
+)
+
+
+def strip_common(s: str) -> str:
+    s = unicodedata.normalize('NFD', s)
+    s = ''.join(c for c in s if not (0x0300 <= ord(c) <= 0x036F))
+    s = s.replace('ł', 'l').replace('Ł', 'l').lower().replace('&', ' and ')
+    s = NON_ALNUM_RE.sub(' ', s)
+    return SPACES_RE.sub(' ', s).strip()
+
+
+def strip_unicode(s: str) -> str:
+    s = unicodedata.normalize('NFKC', s).lower()
+    s = ''.join(c if c.isalnum() else ' ' for c in s)
+    return SPACES_RE.sub(' ', s).strip()
+
+
+def artist_key(s: str) -> str:
+    primary = FEAT_SPLIT_RE.split(s, maxsplit=1)[0] if s else ''
+    k = strip_common(primary)
+    if k.startswith('the '):
+        k = k[4:]
+    if k:
+        return k
+    return strip_unicode(primary)
+
+
+def title_key(s: str) -> str:
+    c = CLEAN_FROM_PARENS_RE.sub('', s)
+    c = CLEAN_FROM_ST_RE.sub('', c)
+    c = CLEAN_FROM_DASH_RE.sub('', c).strip() or s
+    t = TITLE_PARENS_RE.sub('', c)
+    t = TITLE_DASH_RE.sub('', t)
+    k = strip_common(t)
+    return k if k else strip_unicode(t)
+
+
+def fnv1a32(s: str) -> int:
+    h = 0x811C9DC5
+    for b in s.encode('utf-8'):
+        h ^= b
+        h = (h * 0x01000193) & 0xFFFFFFFF
+    return h
+
+
+def y_bucket_of(akey: str, buckets: int) -> int:
+    return fnv1a32(akey) % buckets
+
+
+def y_shard_name(bucket: int, buckets: int) -> str:
+    width = max(2, len(f'{buckets - 1:x}'))
+    return f'{bucket:0{width}x}'
+
+
 def shard_of(s: str) -> str:
     s = unicodedata.normalize('NFD', s.lower()).replace('ł', 'l')
-    s = ''.join(c for c in s if not unicodedata.combining(c))
+    s = ''.join(c for c in s if not (0x0300 <= ord(c) <= 0x036F))
     s = re.sub(r'^the\s+', '', s.strip())
     latin = re.sub(r'[^a-z0-9]', '', s)
     if latin:
@@ -121,7 +197,11 @@ def unescape(s: str) -> str:
 
 
 def year_of(v: str) -> int:
-    return int(v) if v != NULL and v.isdigit() else 0
+    if v != NULL and v.isdigit():
+        y = int(v)
+        if MIN_YEAR <= y <= MAX_YEAR:
+            return y
+    return 0
 
 
 def grow(a: np.ndarray, n: int, fill) -> np.ndarray:
@@ -137,8 +217,9 @@ def main() -> None:
     ap.add_argument('--file')
     ap.add_argument('--out', default=os.path.join(os.path.dirname(__file__), '..', 'public', 'mbdata'))
     ap.add_argument('--tmp', default=os.path.join(os.path.dirname(__file__), '..', 'data'))
-    ap.add_argument('--songs', type=int, default=500_000)
-    ap.add_argument('--min-count', type=int, default=3, help='releases a recording must appear on')
+    ap.add_argument('--songs', type=int, default=0, help='max songs to keep (0 = all matching --min-count)')
+    ap.add_argument('--min-count', type=int, default=2, help='total releases a song must appear on')
+    ap.add_argument('--buckets', type=int, default=2048, help='number of uniform hash shards for y/')
     args = ap.parse_args()
     os.makedirs(args.tmp, exist_ok=True)
     spill_path = os.path.join(args.tmp, 'recordings.tsv.gz')
@@ -249,7 +330,7 @@ def main() -> None:
     if missing:
         sys.exit(f'Tables missing from dump: {missing}')
 
-    # ---------- release group years (earliest release) ----------
+    # ---------- release group years (earliest valid release) ----------
     n_rel = min(len(rel_rg), len(rel_year))
     rg_year = np.full(max(max(rg_info) if rg_info else 0, int(rel_rg.max())) + 1, 32767, dtype=np.int16)
     has = (rel_rg[:n_rel] > 0) & (rel_year[:n_rel] > 0)
@@ -268,50 +349,113 @@ def main() -> None:
     np.minimum.at(rec_year, rec[ok], t_year[ok])
     del rec, med, t_year, tr_rec, tr_med
 
-    # ---------- aggregate songs by artist + title ----------
-    min_count = args.min_count
-    log(f'reading recording names (recordings on >= {min_count} releases)')
-    songs: dict[tuple[str, str], list] = {}
-    with gzip.open(spill_path, 'rt', encoding='utf-8') as fin:
-        for line in fin:
-            rid_s, ac_s, title = line.rstrip('\n').split('\t', 2)
-            rid = int(rid_s)
-            c = counts[rid]
-            if c < min_count:
-                continue
-            artist = ac_name.get(int(ac_s))
-            if not artist:
-                continue
-            title = unescape(title)
-            key = (norm(artist), norm_title(title))
-            y = int(rec_year[rid])
-            e = songs.get(key)
-            if e is None:
-                songs[key] = [artist, title, int(c), [(y, int(c))] if y != 32767 else []]
-            else:
-                e[2] += int(c)
-                if y != 32767:
-                    e[3].append((y, int(c)))
-    os.remove(spill_path)
-    log(f'  {len(songs):,} distinct songs; keeping top {args.songs:,}')
-    top = sorted(songs.values(), key=lambda e: -e[2])[: args.songs]
-
-    # ---------- write shards ----------
+    # ---------- prepare staging output dir ----------
     out = os.path.abspath(args.out)
-    if os.path.isdir(out):
-        shutil.rmtree(out)
+    stage = f'{out}.staging'
+    if os.path.isdir(stage):
+        shutil.rmtree(stage)
     for sub in ('y', 's', 'c'):
-        os.makedirs(os.path.join(out, sub))
+        os.makedirs(os.path.join(stage, sub))
 
-    by_shard: dict[str, list] = defaultdict(list)
+    # ---------- partition dated recordings into PARTITIONS disk buckets ----------
+    min_count = args.min_count
+    buckets = args.buckets
+    log(f'partitioning dated recordings across {PARTITIONS} temp buckets (min-count={min_count}, buckets={buckets})')
+    part_paths = [os.path.join(args.tmp, f'part_{p:02d}.tsv') for p in range(PARTITIONS)]
+    part_files = [open(pp, 'w', encoding='utf-8', buffering=1 << 18) for pp in part_paths]
+    ac_cache: dict[int, tuple[str, int] | None] = {}
+    dated_rows = 0
+    try:
+        with gzip.open(spill_path, 'rt', encoding='utf-8') as fin:
+            for line in fin:
+                rid_s, ac_s, title = line.rstrip('\n').split('\t', 2)
+                rid = int(rid_s)
+                c = int(counts[rid])
+                if c <= 0:
+                    continue
+                y = int(rec_year[rid])
+                if y == 32767:
+                    continue
+                ac_id = int(ac_s)
+                cached = ac_cache.get(ac_id, False)
+                if cached is False:
+                    raw_artist = ac_name.get(ac_id)
+                    if not raw_artist or SKIP_ARTIST_RE.match(raw_artist.strip()):
+                        cached = None
+                    else:
+                        akey = artist_key(raw_artist)
+                        cached = (akey, y_bucket_of(akey, buckets)) if akey else None
+                    ac_cache[ac_id] = cached
+                if cached is None:
+                    continue
+                tkey = title_key(unescape(title))
+                if not tkey:
+                    continue
+                akey, bucket = cached
+                part_files[bucket % PARTITIONS].write(f'{bucket}\t{akey}\t{tkey}\t{c}\t{y}\n')
+                dated_rows += 1
+    finally:
+        for pf in part_files:
+            pf.close()
+    os.remove(spill_path)
+    del ac_cache, counts, rec_year
+    log(f'  partitioned {dated_rows:,} dated recordings')
+
+    # ---------- aggregate each partition and write y/ shards ----------
     kept = 0
-    for artist, title, c, ys in top:
-        y = robust_earliest(ys)
-        if y:
-            by_shard[shard_of(artist)].append([artist, title, y])
-            kept += 1
-    write_shards(os.path.join(out, 'y'), by_shard)
+    distinct_all = 0
+    collected_for_cap: list[tuple[int, int, str, str, int]] = []
+    y_dir = os.path.join(stage, 'y')
+    for p, pp in enumerate(part_paths):
+        songs: dict[tuple[int, str, str], list] = {}
+        with open(pp, 'r', encoding='utf-8', buffering=1 << 18) as fin:
+            for line in fin:
+                b_s, akey, tkey, c_s, y_s = line.rstrip('\n').split('\t')
+                key = (int(b_s), akey, tkey)
+                c = int(c_s)
+                y = int(y_s)
+                e = songs.get(key)
+                if e is None:
+                    songs[key] = [c, [(y, c)]]
+                else:
+                    e[0] += c
+                    e[1].append((y, c))
+        os.remove(pp)
+        distinct_all += len(songs)
 
+        if args.songs > 0:
+            for (bucket, akey, tkey), (total_c, ys) in songs.items():
+                if total_c < min_count:
+                    continue
+                y = robust_earliest(ys)
+                if y:
+                    collected_for_cap.append((total_c, bucket, akey, tkey, y))
+        else:
+            shard_data: dict[str, dict[str, dict[str, int]]] = defaultdict(lambda: defaultdict(dict))
+            for (bucket, akey, tkey), (total_c, ys) in songs.items():
+                if total_c < min_count:
+                    continue
+                y = robust_earliest(ys)
+                if y:
+                    shard_data[y_shard_name(bucket, buckets)][akey][tkey] = y
+                    kept += 1
+            write_shards(y_dir, {k: {a: dict(ts) for a, ts in v.items()} for k, v in shard_data.items()})
+            del shard_data
+        del songs
+        if (p + 1) % 4 == 0 or p == PARTITIONS - 1:
+            log(f'  partition {p + 1}/{PARTITIONS}: {kept:,} songs kept so far ({distinct_all:,} distinct seen)')
+
+    if args.songs > 0:
+        collected_for_cap.sort(key=lambda e: -e[0])
+        top = collected_for_cap[: args.songs]
+        shard_data_cap: dict[str, dict[str, dict[str, int]]] = defaultdict(lambda: defaultdict(dict))
+        for _, bucket, akey, tkey, y in top:
+            shard_data_cap[y_shard_name(bucket, buckets)][akey][tkey] = y
+            kept += 1
+        write_shards(y_dir, {k: {a: dict(ts) for a, ts in v.items()} for k, v in shard_data_cap.items()})
+        del collected_for_cap, shard_data_cap
+
+    # ---------- write soundtrack (s/) and composer (c/) shards ----------
     st_shard: dict[str, list] = defaultdict(list)
     comp: dict[str, dict[str, list]] = defaultdict(lambda: defaultdict(list))
     n_st = 0
@@ -330,22 +474,47 @@ def main() -> None:
         if artist and not artist.lower().startswith('various'):
             comp[shard_of(artist)][artist].append([title, y or None])
         n_st += 1
-    write_shards(os.path.join(out, 's'), st_shard)
-    write_shards(os.path.join(out, 'c'), {k: dict(v) for k, v in comp.items()})
+    write_shards(os.path.join(stage, 's'), st_shard)
+    write_shards(os.path.join(stage, 'c'), {k: dict(v) for k, v in comp.items()})
 
     manifest = {
-        'version': 1,
+        'version': 2,
         'source': 'MusicBrainz database dump (CC0)',
         'built': time.strftime('%Y-%m-%d'),
         'sha256': digest,
         'songs': kept,
+        'minCount': min_count,
+        'yBuckets': buckets,
         'soundtracks': n_st,
         'composers': sum(len(v) for v in comp.values()),
     }
-    with open(os.path.join(out, 'manifest.json'), 'w', encoding='utf-8') as fh:
+    with open(os.path.join(stage, 'manifest.json'), 'w', encoding='utf-8') as fh:
         json.dump(manifest, fh)
-    size = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(out) for f in fs)
-    log(f'done: {kept:,} songs, {n_st:,} soundtracks, {manifest["composers"]:,} composers, {size / 1e6:.1f} MB in {out}')
+
+    # Atomic swap into public/mbdata (fall back to in-place subdir replacement on Windows
+    # when a watcher like Vite holds a handle on the parent folder).
+    backup = f'{out}.old'
+    if os.path.isdir(backup):
+        shutil.rmtree(backup)
+    try:
+        if os.path.isdir(out):
+            os.rename(out, backup)
+        os.rename(stage, out)
+        if os.path.isdir(backup):
+            shutil.rmtree(backup)
+    except PermissionError:
+        os.makedirs(out, exist_ok=True)
+        for sub in ('y', 's', 'c'):
+            dst = os.path.join(out, sub)
+            src = os.path.join(stage, sub)
+            if os.path.isdir(dst):
+                shutil.rmtree(dst)
+            shutil.move(src, dst)
+        shutil.move(os.path.join(stage, 'manifest.json'), os.path.join(out, 'manifest.json'))
+        shutil.rmtree(stage, ignore_errors=True)
+
+    total_size = sum(os.path.getsize(os.path.join(dp, f)) for dp, _, fs in os.walk(out) for f in fs)
+    log(f'done: {kept:,} songs (min-count={min_count}), {n_st:,} soundtracks, {manifest["composers"]:,} composers, {total_size / 1e6:.1f} MB in {out}')
 
 
 def choose_soundtrack_media(soundtrack_rgs, rel_rg, rel_official, med_rel, med_tracks, st_media) -> None:
@@ -376,19 +545,6 @@ def best_tracklist(releases: list[int], st_tracks, rel_official) -> list[str]:
         if score > best_score:
             best, best_score = real, score
     return best[:MAX_TRACKS]
-
-
-def norm(s: str) -> str:
-    s = unicodedata.normalize('NFD', s.lower()).replace('ł', 'l')
-    s = ''.join(c for c in s if not unicodedata.combining(c))
-    s = re.sub(r'^the\s+', '', s)
-    return re.sub(r'[^a-z0-9]+', ' ', s).strip()
-
-
-def norm_title(s: str) -> str:
-    s = re.sub(r'\s*[(\[].*?(remaster|version|edit|mix|mono|stereo|live|feat).*?[)\]]', '', s, flags=re.I)
-    s = re.sub(r'\s+-\s+.*(remaster|version|edit|mix|live|mono|stereo).*$', '', s, flags=re.I)
-    return norm(s)
 
 
 def robust_earliest(ys: list[tuple[int, int]]) -> int | None:

@@ -1,21 +1,41 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Same strings as checked against shard_of() in scripts/build-mb-index.py.
-const VECTORS: [string, string][] = [
-  ['Kai Rosenkranz', 'ka'],
-  ['The Beatles', 'be'],
-  ['Łzy', 'lz'],
-  ['ゼルダの伝説', 'x59'],
-  ['Кино', 'x15'],
-  ['a-ha', 'ah'],
-  ['2Pac', '2p'],
-  ['A', 'a_'],
-  ['  ', '__'],
+// Exact outputs from scripts/build-mb-index.py: [raw, artist_key, y_shard(2048), shard_of]
+const ARTIST_VECTORS: [string, string, string, string][] = [
+  ['Michael Jackson', 'michael jackson', '2d3', 'mi'],
+  ['The Beatles', 'beatles', '41b', 'be'],
+  ['Daft Punk feat. Pharrell Williams', 'daft punk', '0dc', 'da'],
+  ['Queen & David Bowie', 'queen', '0c9', 'qu'],
+  ['Łzy', 'lzy', '66e', 'lz'],
+  ['Dawid Podsiadło', 'dawid podsiadlo', '36d', 'da'],
+  ['Beyoncé', 'beyonce', '13e', 'be'],
+  ['a-ha', 'a ha', '0df', 'ah'],
+  ['2Pac', '2pac', '25b', '2p'],
+  ['AC/DC', 'ac dc', '28e', 'ac'],
+  ['Кино', 'кино', '35a', 'x15'],
+  ['宇多田ヒカル', '宇多田ヒカル', '592', 'x54'],
+  ['ゼルダの伝説', 'ゼルダの伝説', '7c4', 'x59'],
+  ['A', 'a', '12c', 'a_'],
+  ['  ', '', '5c5', '__'],
+];
+
+// Exact outputs from scripts/build-mb-index.py: [raw, title_key]
+const TITLE_VECTORS: [string, string][] = [
+  ['Billie Jean - 2008 Remaster', 'billie jean'],
+  ['Billie Jean (From "Moonwalker" Soundtrack)', 'billie jean'],
+  ['Billie Jean - From "Moonwalker"', 'billie jean'],
+  ['Bohemian Rhapsody - Remastered 2011', 'bohemian rhapsody'],
+  ['Группа крови', 'группа крови'],
+  ['紅蓮華', '紅蓮華'],
+  ['constructor', 'constructor'],
+  ['toString', 'tostring'],
 ];
 
 const FILES: Record<string, unknown> = {
-  'manifest.json': { version: 1, built: '2026-11-24', songs: 2, soundtracks: 6, composers: 2 },
-  'y/mi.json': [['Michael Jackson', 'Billie Jean', 1982], ['Michael Jackson', 'Beat It', 1982]],
+  'manifest.json': { version: 2, built: '2026-11-26', songs: 4, minCount: 2, yBuckets: 2048, soundtracks: 6, composers: 2 },
+  'y/2d3.json': { 'michael jackson': { 'billie jean': 1982, 'beat it': 1982 } },
+  'y/0dc.json': { 'daft punk': { 'get lucky': 2013 } },
+  'y/35a.json': { 'кино': { 'группа крови': 1988 } },
   's/go.json': [
     ['Gothic II', 'Kai Rosenkranz', 2002, ['The Harbor']],
     ['Gothic', 'Kai Rosenkranz', 2001, ['Main Theme', 'The Old Camp']],
@@ -29,9 +49,13 @@ const FILES: Record<string, unknown> = {
   'c/ka.json': { 'Kai Rosenkranz': [['Gothic II', 2002], ['Gothic', 2001], ['Risen', 2009]] },
 };
 
+const fetchedUrls: string[] = [];
+
 beforeAll(() => {
   vi.stubGlobal('fetch', async (url: string) => {
-    const path = String(url).replace(/^.*mbdata\//, '');
+    const s = String(url);
+    fetchedUrls.push(s);
+    const path = s.replace(/^.*mbdata\//, '');
     const body = FILES[path];
     return body
       ? new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
@@ -39,18 +63,38 @@ beforeAll(() => {
   });
 });
 
-describe('offline MusicBrainz index', () => {
-  it('shards names exactly like the Python builder', async () => {
-    const { shardOf } = await import('../src/sources/mbLocal');
-    for (const [s, k] of VECTORS) expect(shardOf(s)).toBe(k);
+beforeEach(async () => {
+  fetchedUrls.length = 0;
+  const { resetMbLocalCache } = await import('../src/sources/mbLocal');
+  resetMbLocalCache();
+});
+
+describe('local MusicBrainz database (v2 grouped hash shards)', () => {
+  it('matches Python builder keys, FNV-1a buckets, and prefix shards byte-for-byte', async () => {
+    const { artistKey, titleKey, yShardOf, shardOf } = await import('../src/sources/mbLocal');
+    for (const [raw, akey, yshard, pshard] of ARTIST_VECTORS) {
+      expect(artistKey(raw)).toBe(akey);
+      expect(yShardOf(raw, 2048)).toBe(yshard);
+      expect(shardOf(raw)).toBe(pshard);
+    }
+    for (const [raw, tkey] of TITLE_VECTORS) {
+      expect(titleKey(raw)).toBe(tkey);
+    }
   });
-  it('looks up years, tolerating remaster and soundtrack suffixes', async () => {
+
+  it('looks up years across remasters, soundtrack suffixes, featured artists, and non-Latin scripts', async () => {
     const { localYear } = await import('../src/sources/mbLocal');
     expect(await localYear('Michael Jackson', 'Billie Jean - 2008 Remaster')).toBe(1982);
     expect(await localYear('Michael Jackson', 'Billie Jean (From "Moonwalker" Soundtrack)')).toBe(1982);
     expect(await localYear('Michael Jackson', 'Billie Jean - From "Moonwalker"')).toBe(1982);
+    expect(await localYear('Daft Punk feat. Pharrell Williams', 'Get Lucky (Radio Edit)')).toBe(2013);
+    expect(await localYear('Кино', 'Группа крови')).toBe(1988);
     expect(await localYear('Michael Jackson', 'Thriller')).toBeNull();
+    // Prototype-safety: Object.prototype keys must never match.
+    expect(await localYear('Michael Jackson', 'constructor')).toBeNull();
+    expect(await localYear('Michael Jackson', 'toString')).toBeNull();
   });
+
   it('resolves soundtrack track years from offline s/ and c/ shards without misdating Various Artists compilations', async () => {
     const { localSoundtrackYear } = await import('../src/sources/mbLocal');
     // Direct composer + track match in s/ shard (ignores 2026 Remake OST).
@@ -71,6 +115,7 @@ describe('offline MusicBrainz index', () => {
     // Falls back to c/ composer shard when s/ doesn't have the work.
     expect(await localSoundtrackYear('Kai Rosenkranz', 'Harbor Town', { work: 'Risen' })).toBe(2009);
   });
+
   it('finds the exact soundtrack, not a sequel or remake', async () => {
     const { localSoundtrack } = await import('../src/sources/mbLocal');
     const st = await localSoundtrack('Gothic', ['Kai Rosenkranz']);
@@ -79,9 +124,23 @@ describe('offline MusicBrainz index', () => {
     expect(st?.tracks.map((t) => t.title)).toEqual(['Main Theme', 'The Old Camp']);
     expect((await localSoundtrack('Gothic Remake', []))?.title).toBe('Gothic Remake OST');
   });
+
   it("lists a composer's soundtracks oldest first", async () => {
     const { localComposer } = await import('../src/sources/mbLocal');
     const c = await localComposer('Kai Rosenkranz');
     expect(c?.albums.map((a) => a.title)).toEqual(['Gothic', 'Gothic II', 'Risen']);
+  });
+
+  it('never calls the live musicbrainz.org HTTP API even on cache misses', async () => {
+    const { firstReleaseYears, soundtrackTracklist, composerSoundtracks } = await import('../src/sources/musicbrainz');
+    const years = await firstReleaseYears([
+      { artist: 'Michael Jackson', title: 'Billie Jean' },
+      { artist: 'Unknown Artist', title: 'Missing Song' },
+      { artist: 'Kai Rosenkranz', title: 'The Old Camp', work: 'Gothic' },
+    ]);
+    expect(years).toEqual([1982, null, 2001]);
+    expect(await soundtrackTracklist('Totally Missing Game', ['Unknown Composer'])).toBeNull();
+    expect(await composerSoundtracks('Unknown Composer')).toBeNull();
+    expect(fetchedUrls.some((u) => u.includes('musicbrainz.org'))).toBe(false);
   });
 });

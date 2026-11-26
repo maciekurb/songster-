@@ -13,7 +13,7 @@ An installable PWA (iOS + Android + Desktop) for a music year-guessing party gam
 ### 1. Playlist Search & Merge (Recommended)
 1. **Search & pick**: search Deezer's human-curated playlists across one or more queries (or paste a Deezer playlist URL/ID) and add as many as you want to the merge tray.
 2. **Balanced merge**: tracks without previews are skipped; duplicates across playlists are merged and promoted (multi-curator consensus); tracks are interleaved round-robin so mixed themes stay balanced, with an optional **max 1 song per artist** filter.
-3. **Original release years**: every song is checked against the offline MusicBrainz index first (instant) or the live MusicBrainz API, falling back to Deezer release dates (marked "year uncertain" if only store dates exist) so remasters never spoil the answer. Optional year filtering runs *after* original years are resolved.
+3. **Original release years**: every song is checked against the local MusicBrainz database shards (instant, zero live MusicBrainz API calls), falling back to Deezer release dates (marked "year uncertain" if only store dates exist) so remasters never spoil the answer. Optional year filtering runs *after* original years are resolved.
 
 ### 2. Deterministic Topic Search (`src/pipeline/`)
 1. **Plan**: rule-based prompt parser (`src/services/plan.ts`) or built-in `SearchPlan`.
@@ -34,20 +34,21 @@ node scripts/check-pdf.mjs test-output/cards.pdf   # rasterize the PDF + decode 
 npm run build      # static site in dist/
 ```
 
-## Offline MusicBrainz index (optional, recommended)
+## Local MusicBrainz database (recommended)
 
-The live MusicBrainz API allows about 1 request per second and often answers "busy" (503) to browser apps. A local index built from the [MusicBrainz database dump](https://data.metabrainz.org/pub/musicbrainz/data/fullexport/) (CC0) makes playlist year verification nearly instant:
+Songster never calls the rate-limited live MusicBrainz API. Instead, it uses a local database built from the official [MusicBrainz CC0 data dump](https://data.metabrainz.org/pub/musicbrainz/data/fullexport/) as compact static JSON shards in `public/mbdata/`:
 
 ```sh
-python -I scripts/build-mb-index.py          # streams the latest ~7 GB dump; needs numpy, ~1 GB free disk
+python -I scripts/build-mb-index.py          # streams the latest ~7.8 GB dump; keeps all >= 2-release songs (~150-240 MB)
 python -I scripts/build-mb-index.py --file mbdump.tar.bz2   # or use a dump you already downloaded
+python -I scripts/build-mb-index.py --min-count 1           # optional: include every dated recording (~800 MB - 1 GB)
 ```
 
-The script writes small JSON shards to `public/mbdata/`:
+The script writes small JSON shards to `public/mbdata/` (format v2):
 
 | Folder | Content | Sharded by |
 |---|---|---|
-| `y/` | ~500k most-released songs → original release year | artist |
+| `y/` | all dated songs appearing on ≥ 2 releases → original release year | 2,048 uniform FNV-1a artist buckets |
 | `s/` | every soundtrack album → artist, year, tracklist | album title |
 | `c/` | composer → their soundtrack albums | artist |
 

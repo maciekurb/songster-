@@ -37,7 +37,7 @@ export default defineConfig({
           {
             urlPattern: /\/mbdata\/.*\.json$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'mbdata', expiration: { maxEntries: 4000 } },
+            options: { cacheName: 'mbdata', expiration: { maxEntries: 5000 } },
           },
           // Offline popularity indexes (IMDb votes, Steam owners): small shards, refreshed weekly.
           {

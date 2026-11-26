@@ -1,7 +1,9 @@
 /**
- * Offline MusicBrainz index (public/mbdata, built by scripts/build-mb-index.py from the CC0 dump).
- * Small JSON shards are fetched on demand and cached (service worker + memory). Every function
- * returns `undefined` when the index isn't installed, so callers fall back to the live API.
+ * Local MusicBrainz database index (public/mbdata, built by scripts/build-mb-index.py from the CC0 dump).
+ * Small JSON shards are fetched on demand and cached (service worker + memory).
+ *
+ * Supports v2 (grouped hash-bucketed y/<hex>.json: {artistKey: {titleKey: year}})
+ * and legacy v1 (flat prefix-sharded y/<xx>.json: [[artist, title, year], ...]).
  */
 import { traced } from '../services/trace';
 import {
@@ -13,6 +15,8 @@ import {
   cleanTrackTitle,
   compareSoundtrackAlbums,
   normArtist,
+  normTitle,
+  similarity,
   titleMatches,
   trackKey,
   workFromAlbum,
@@ -25,6 +29,8 @@ export interface MbIndexManifest {
   songs: number;
   soundtracks: number;
   composers: number;
+  yBuckets?: number;
+  minCount?: number;
 }
 
 export interface LocalSoundtrack {
@@ -36,10 +42,60 @@ export interface LocalSoundtrack {
 }
 
 const BASE = `${import.meta.env.BASE_URL ?? './'}mbdata`;
+const hasOwn = Object.prototype.hasOwnProperty;
+const utf8 = new TextEncoder();
 
-/** Must match shard_of() in scripts/build-mb-index.py. */
+const FEAT_SPLIT_RE = /\s+(?:feat\.?|ft\.?|featuring|&|and|x|with|,)\s+/i;
+const TITLE_PARENS_RE = /\s*[([].*?(?:remaster|version|edit|mix|mono|stereo|live|from|feat|ft\.|theme|soundtrack|ost|deluxe|anniversary).*?[)\]]/gi;
+const TITLE_DASH_RE = /\s+-\s+.*(?:remaster|version|edit|mix|live|mono|stereo).*$/i;
+
+function stripUnicode(s: string): string {
+  return s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Normalized artist key for v2 y/ shards. Must match artist_key() in scripts/build-mb-index.py. */
+export function artistKey(s: string): string {
+  const k = normArtist(s);
+  if (k) return k;
+  const primary = s.split(FEAT_SPLIT_RE)[0] ?? s;
+  return stripUnicode(primary);
+}
+
+/** Normalized title key for v2 y/ shards. Must match title_key() in scripts/build-mb-index.py. */
+export function titleKey(s: string): string {
+  const cleaned = cleanTrackTitle(s);
+  const k = normTitle(cleaned);
+  if (k) return k;
+  const stripped = cleaned.replace(TITLE_PARENS_RE, '').replace(TITLE_DASH_RE, '');
+  return stripUnicode(stripped);
+}
+
+/** 32-bit FNV-1a hash over UTF-8 bytes. Must match fnv1a32() in scripts/build-mb-index.py. */
+export function fnv1a32(s: string): number {
+  let h = 0x811c9dc5;
+  for (const b of utf8.encode(s)) {
+    h ^= b;
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/** Uniform hash shard filename for v2 y/ shards. Must match y_shard_name(y_bucket_of(...)) in Python. */
+export function yShardOf(artist: string, buckets = 2048): string {
+  const key = artistKey(artist);
+  const bucket = fnv1a32(key) % buckets;
+  const width = Math.max(2, (buckets - 1).toString(16).length);
+  return bucket.toString(16).padStart(width, '0');
+}
+
+/** Prefix shard name for s/ and c/ (and legacy v1 y/). Must match shard_of() in scripts/build-mb-index.py. */
 export function shardOf(s: string): string {
-  const t = s.toLowerCase().normalize('NFD').replace(/ł/g, 'l').replace(/[̀-ͯ]/g, '').trim().replace(/^the\s+/, '');
+  const t = s.toLowerCase().normalize('NFD').replace(/ł/g, 'l').replace(/[\u0300-\u036f]/g, '').trim().replace(/^the\s+/, '');
   const latin = t.replace(/[^a-z0-9]/g, '');
   if (latin) return (latin + '_').slice(0, 2);
   const first = [...t].find((c) => !/\s/.test(c));
@@ -59,7 +115,7 @@ async function getJson<T>(path: string): Promise<T | null> {
 
 let manifestP: Promise<MbIndexManifest | null> | null = null;
 export function mbIndex(): Promise<MbIndexManifest | null> {
-  return (manifestP ??= getJson<MbIndexManifest>('manifest.json').then((m) => (m && m.version === 1 ? m : null)));
+  return (manifestP ??= getJson<MbIndexManifest>('manifest.json').then((m) => (m && (m.version === 2 || m.version === 1) ? m : null)));
 }
 
 const shards = new Map<string, Promise<unknown>>();
@@ -69,28 +125,67 @@ function shard<T>(kind: 'y' | 's' | 'c', key: string): Promise<T | null> {
   return shards.get(k) as Promise<T | null>;
 }
 
-type YearRow = [string, string, number];
-const yearMaps = new Map<string, Map<string, number>>();
+/** Reset cached manifest & shards (for tests). */
+export function resetMbLocalCache(): void {
+  manifestP = null;
+  shards.clear();
+  yearMapsV1.clear();
+}
 
-/** Original release year from the index: number, null (not in index), undefined (no index). */
+type YearRowV1 = [string, string, number];
+type YearShardV2 = Record<string, Record<string, number>>;
+const yearMapsV1 = new Map<string, Map<string, number>>();
+
+function stripTitleSuffix(title: string): string {
+  return title.replace(/\s*[([].*?[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || title;
+}
+
+/** Original release year from the local database: number, null (not in index), undefined (no index). */
 async function localYearRaw(artist: string, title: string): Promise<number | null | undefined> {
-  if (!(await mbIndex())) return undefined;
+  const manifest = await mbIndex();
+  if (!manifest) return undefined;
   const cleaned = cleanTrackTitle(title);
+
+  if (manifest.version >= 2) {
+    const akey = artistKey(artist);
+    if (!akey) return null;
+    const buckets = manifest.yBuckets ?? 2048;
+    const data = await shard<YearShardV2>('y', yShardOf(artist, buckets));
+    if (!data || !hasOwn.call(data, akey)) return null;
+    const titles = data[akey];
+
+    const nt = titleKey(cleaned);
+    if (nt && hasOwn.call(titles, nt)) return titles[nt];
+
+    // Also try without arbitrary parenthetical/dash subtitle, e.g. "Power Sector (A Locksmith's Folly)".
+    const bare = stripTitleSuffix(cleaned);
+    const nBare = bare !== cleaned ? titleKey(bare) : '';
+    if (nBare && hasOwn.call(titles, nBare)) return titles[nBare];
+
+    // Slightly different spelling among this artist's songs only.
+    for (const [kt, y] of Object.entries(titles)) {
+      if (titleMatches(kt, cleaned, 0.9) || (nBare && titleMatches(kt, bare, 0.9)) || (nt && similarity(kt, nt) >= 0.9)) {
+        return y;
+      }
+    }
+    return null;
+  }
+
+  // Legacy v1 flat prefix-sharded format.
   const key = shardOf(artist);
-  let map = yearMaps.get(key);
+  let map = yearMapsV1.get(key);
   if (!map) {
-    const rows = (await shard<YearRow[]>('y', key)) ?? [];
+    const rows = (await shard<YearRowV1[]>('y', key)) ?? [];
     map = new Map();
     for (const [a, t, y] of rows) {
       const k = trackKey(a, t);
       const prev = map.get(k);
       if (prev === undefined || y < prev) map.set(k, y);
     }
-    yearMaps.set(key, map);
+    yearMapsV1.set(key, map);
   }
   const exact = map.get(trackKey(artist, cleaned));
   if (exact !== undefined) return exact;
-  // Same artist, slightly different title spelling.
   const na = normArtist(artist);
   for (const [k, y] of map) {
     const [ka, kt] = k.split('|');
@@ -109,8 +204,8 @@ function anyArtistMatches(credit: string, artist: string): boolean {
 }
 
 /**
- * Original release year for a soundtrack track from the 98k offline soundtrack (`s/`) and
- * 35k composer (`c/`) shards. Requires composer match so licensed pop songs on "Various Artists"
+ * Original release year for a soundtrack track from the offline soundtrack (`s/`) and
+ * composer (`c/`) shards. Requires composer match so licensed pop songs on "Various Artists"
  * soundtracks are never misdated to the movie/game's year.
  */
 async function localSoundtrackYearRaw(
@@ -155,8 +250,7 @@ async function localSoundtrackYearRaw(
   return null;
 }
 
-
-/** Official soundtrack album + tracklist for a work, from the index. */
+/** Official soundtrack album + tracklist for a work, from the local index. */
 async function localSoundtrackRaw(work: string, composers: string[] = [], type?: Medium, workYear?: number | null): Promise<LocalSoundtrack | null | undefined> {
   if (!(await mbIndex())) return undefined;
   const placeholder = /^\s*(\[.*\]|track\s*\d+|untitled|\d+)\s*$/i;
@@ -173,7 +267,7 @@ async function localSoundtrackRaw(work: string, composers: string[] = [], type?:
 
 type ComposerShard = Record<string, [string, number | null][]>;
 
-/** A composer's soundtrack albums from the index. */
+/** A composer's soundtrack albums from the local index. */
 async function localComposerRaw(name: string): Promise<{ artist: string; albums: { title: string; year: number | null }[] } | null | undefined> {
   if (!(await mbIndex())) return undefined;
   const data = (await shard<ComposerShard>('c', shardOf(name))) ?? {};

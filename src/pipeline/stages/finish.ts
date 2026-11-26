@@ -10,20 +10,14 @@ import type { Accepted, Ctx } from '../types';
 /** Step 7: original release years, then save tracks and the category. */
 export async function save(ctx: Ctx, final: Accepted[], o: { name: string; categoryId?: string; builtIn?: boolean; suggested: number }): Promise<Category> {
   const { tracer, intent } = ctx;
-  tracer.setPhase('years', 'Strong sources (work year, Wikidata, charts) → offline index / MusicBrainz → store dates (uncertain)');
+  tracer.setPhase('years', 'Strong sources (work year, Wikidata, charts) → local MusicBrainz database → store dates (uncertain)');
   ctx.progress({ phase: 'years', done: 0, total: final.length });
   // Soundtracks: the work's year is the answer.
   const needMb = intent.mode === 'works' || intent.mode === 'single_work' ? [] : final.filter((v) => !v.c.strongYear);
-  let busyLogged = false;
   const ys = await firstReleaseYears(
     needMb.map((v) => ({ artist: v.c.artist, title: v.c.title, work: v.c.work, album: v.dz?.album?.title })),
     (done) => ctx.progress({ phase: 'years', done, total: needMb.length }),
     ctx.signal,
-    (remaining) => {
-      if (busyLogged) return;
-      busyLogged = true;
-      ctx.log(`MusicBrainz is busy; using chart/store dates for ${remaining} songs (marked “year uncertain”).`);
-    },
   );
   checkAbort(ctx.signal);
   const mbYears = new Map(needMb.map((v, j) => [v, ys[j]]));
