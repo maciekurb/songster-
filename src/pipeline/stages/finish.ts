@@ -16,7 +16,7 @@ export async function save(ctx: Ctx, final: Accepted[], o: { name: string; categ
   const needMb = intent.mode === 'works' || intent.mode === 'single_work' ? [] : final.filter((v) => !v.c.strongYear);
   let busyLogged = false;
   const ys = await firstReleaseYears(
-    needMb.map((v) => ({ artist: v.c.artist, title: v.c.title })),
+    needMb.map((v) => ({ artist: v.c.artist, title: v.c.title, work: v.c.work, album: v.dz?.album?.title })),
     (done) => ctx.progress({ phase: 'years', done, total: needMb.length }),
     ctx.signal,
     (remaining) => {

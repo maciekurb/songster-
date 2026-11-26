@@ -1,7 +1,7 @@
 import { traced } from '../services/trace';
 import { cached, db } from '../db/schema';
-import { localComposer, localSoundtrack, localYear } from './mbLocal';
-import { REWORK_RE, albumFitsMedium, albumMatchesWork, artistMatches, compareSoundtrackAlbums, titleMatches, type Medium } from '../lib/normalize';
+import { localComposer, localSoundtrack, localSoundtrackYear, localYear } from './mbLocal';
+import { REWORK_RE, albumFitsMedium, albumMatchesWork, artistMatches, cleanTrackTitle, compareSoundtrackAlbums, titleMatches, type Medium } from '../lib/normalize';
 import { yearOf } from '../lib/year';
 
 const API = 'https://musicbrainz.org/ws/2';
@@ -126,28 +126,41 @@ function esc(s: string) {
  * query lets songs with many recordings crowd the others out of the 100 results.
  */
 export async function firstReleaseYears(
-  items: { artist: string; title: string }[],
+  items: { artist: string; title: string; work?: string; album?: string }[],
   onEach?: (done: number) => void,
   signal?: AbortSignal,
   onBusy?: (remaining: number) => void,
 ): Promise<(number | null)[]> {
   const out: (number | null)[] = new Array(items.length).fill(null);
-  // Offline index first (instant, no rate limit); only misses go to the live API.
-  const local = await Promise.all(items.map((it) => localYear(it.artist, it.title).catch(() => undefined)));
+  const cleanedItems = items.map((it) => ({ ...it, title: cleanTrackTitle(it.title) }));
+  // Offline index first (instant, no rate limit): 500k songs → 98k soundtracks / 35k composers.
+  const local = await Promise.all(
+    cleanedItems.map(async (it) => {
+      const y = await localYear(it.artist, it.title).catch(() => undefined);
+      if (typeof y === 'number') return y;
+      if (it.work || it.album) {
+        const sy = await localSoundtrackYear(it.artist, it.title, { work: it.work, album: it.album }).catch(() => undefined);
+        if (typeof sy === 'number') return sy;
+      }
+      return undefined;
+    }),
+  );
   const todo: number[] = [];
   local.forEach((y, i) => (typeof y === 'number' ? (out[i] = y) : todo.push(i)));
   let done = items.length - todo.length;
   if (done) onEach?.(done);
+  if (!todo.length) return out;
   await withMbLock(async () => {
     for (const i of todo) {
       if (signal?.aborted) break;
-      const hit = await cachedYear(items[i]);
+      const item = cleanedItems[i];
+      const hit = await cachedYear(item);
       if (hit !== undefined) out[i] = hit;
       else if (mbAvailable()) {
-        const y = await lookupYear(items[i]);
+        const y = await lookupYear(item);
         if (y !== undefined) {
           out[i] = y;
-          await storeYear(items[i], y);
+          await storeYear(item, y);
         } else if (!mbAvailable()) onBusy?.(items.length - done);
       }
       onEach?.(++done);

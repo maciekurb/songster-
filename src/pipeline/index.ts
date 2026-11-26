@@ -373,11 +373,23 @@ export async function importDeezerPlaylists(
         (opts.onePerArtist ? ' · max 1 per artist' : ''),
     );
 
-    tracer.setPhase('2 years', 'Original release years: offline MusicBrainz index → live MusicBrainz → Deezer fallback');
+    tracer.setPhase('2 years', 'Original release years: offline MusicBrainz index (songs + soundtracks) → live MusicBrainz → Deezer fallback');
     progress({ phase: 'years', done: 0, total: merged.length });
+    const prepared = merged.map((m) => {
+      const t = m.track;
+      const rawTitle = t.title_short ?? t.title;
+      const work = extractWorkFromTrack(t.title, t.album?.title);
+      const title = cleanTrackTitle(rawTitle);
+      return { m, work, title };
+    });
     let busyLogged = false;
     const mbYears = await firstReleaseYears(
-      merged.map((m) => ({ artist: m.track.artist.name, title: m.track.title_short ?? m.track.title })),
+      prepared.map(({ m, work, title }) => ({
+        artist: m.track.artist.name,
+        title,
+        work,
+        album: m.track.album?.title,
+      })),
       (done) => progress({ phase: 'years', done, total: merged.length }),
       opts.signal,
       (remaining) => {
@@ -400,7 +412,7 @@ export async function importDeezerPlaylists(
     }
 
     const existing = new Map(
-      (await db.tracks.bulkGet(merged.map((m) => trackId(m.track.artist.name, m.track.title_short ?? m.track.title))))
+      (await db.tracks.bulkGet(prepared.map(({ m, title }) => trackId(m.track.artist.name, title))))
         .filter(Boolean)
         .map((t) => [t!.id, t!]),
     );
@@ -411,11 +423,8 @@ export async function importDeezerPlaylists(
 
     const resolved: Track[] = [];
     let droppedByYear = 0;
-    merged.forEach((m, i) => {
+    prepared.forEach(({ m, work, title }, i) => {
       const t = m.track;
-      const rawTitle = t.title_short ?? t.title;
-      const work = extractWorkFromTrack(t.title, t.album?.title);
-      const title = work ? cleanTrackTitle(rawTitle) : rawTitle;
       const id = trackId(t.artist.name, title);
       const prev = existing.get(id);
       const yc = {
