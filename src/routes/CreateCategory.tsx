@@ -573,6 +573,19 @@ export default function CreateCategory() {
       back="/categories"
       wide={!showBuildView && tab === 'playlists'}
       hideNav={showBuildView}
+      actions={
+        !showBuildView && !builtin && tab === 'playlists' && selected.length > 0 ? (
+          <button
+            type="button"
+            className="btn-primary h-9 shrink-0 rounded-xl px-3 py-0 text-xs lg:hidden"
+            onClick={() => setConfigSheetOpen(true)}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>{t('create.mergeTray', { n: selected.length })}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        ) : undefined
+      }
     >
       {!showBuildView && !builtin && (
         <div className="animate-fade-up flex flex-col gap-5">
@@ -626,7 +639,7 @@ export default function CreateCategory() {
           {tab === 'playlists' ? (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
               {/* Search & Results Column */}
-              <div className={`flex min-w-0 flex-col gap-4 lg:col-span-7 ${selected.length > 0 ? 'pb-20 lg:pb-0' : ''}`}>
+              <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
                 <div className="flex flex-col gap-2.5">
                   <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                     {t('create.searchLabel')}
@@ -669,6 +682,38 @@ export default function CreateCategory() {
                     <p className="rounded-xl border border-neon-orange/30 bg-neon-orange/10 px-3 py-2 text-xs text-neon-orange">
                       {plSearchError}
                     </p>
+                  )}
+
+                  {/* Compact selected mix strip on mobile/tablet right below search */}
+                  {selected.length > 0 && (
+                    <div className="card-panel flex flex-col gap-2 border-neon-pink/40 bg-neon-pink/10 p-3 lg:hidden">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-xs font-bold uppercase tracking-wider text-neon-pink">
+                          {t('create.mergeTray', { n: selected.length })}
+                        </span>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-lg bg-neon-pink px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
+                          onClick={() => setConfigSheetOpen(true)}
+                        >
+                          {t('create.configureBtn')}
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {selected.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => togglePlaylist(p)}
+                            className="inline-flex items-center gap-1 rounded-full border border-neon-pink/40 bg-black/30 px-2.5 py-0.5 text-[11px] font-medium text-white cursor-pointer"
+                          >
+                            <span className="max-w-[11rem] truncate">{p.title}</span>
+                            <X className="h-3 w-3 text-neon-pink" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
 
@@ -912,31 +957,6 @@ export default function CreateCategory() {
               <aside className="card-panel hidden p-5 lg:sticky lg:top-20 lg:col-span-5 lg:block">
                 {renderMergeConfig()}
               </aside>
-
-              {/* Mobile Floating Sticky Merge Dock */}
-              {selected.length > 0 && (
-                <div className="pointer-events-none fixed inset-x-0 bottom-[5.2rem] z-30 flex justify-center px-4 lg:hidden">
-                  <div className="glass-bar animate-sheet-up pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl border-neon-pink/40 p-2.5 pl-3.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="font-display text-xs font-bold text-neon-pink">
-                        {t('create.mergeTray', { n: selected.length })}
-                      </div>
-                      <div className="truncate text-xs text-zinc-300">
-                        {selected.map((p) => p.title).join(' + ')}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-primary shrink-0 rounded-xl px-3.5 py-2 text-xs"
-                      onClick={() => setConfigSheetOpen(true)}
-                    >
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
-                      {t('create.configureBtn')}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
 
               {/* Mobile Configure & Build Sheet */}
               <BottomSheet

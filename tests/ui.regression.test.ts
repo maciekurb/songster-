@@ -337,4 +337,63 @@ describe('UI/UX regression suite (mobile viewport)', () => {
       await page.context().close();
     }
   });
+
+  it('9. Decks section places Search & merge playlists at the very top of the page above Starter packs', async () => {
+    const page = await openApp('/categories', MOBILE_VIEWPORT, 4);
+    try {
+      const searchMergeLink = page.locator('main').getByRole('link', { name: /Search & merge playlists/i });
+      const starterHeading = page.getByRole('heading', { name: /Starter packs/i });
+
+      const linkBox = await searchMergeLink.boundingBox();
+      const starterBox = await starterHeading.boundingBox();
+
+      expect(linkBox).not.toBeNull();
+      expect(starterBox).not.toBeNull();
+      // Search & merge CTA must sit at the top of Decks, above Starter packs and above the fold
+      expect(linkBox!.y).toBeLessThan(starterBox!.y);
+      expect(linkBox!.y + linkBox!.height).toBeLessThan(220);
+    } finally {
+      await page.context().close();
+    }
+  });
+
+  it('10. Adding playlists on New Deck puts the Mix/Configure action in the fixed top bar instead of a bottom floating bar', async () => {
+    const page = await openApp('/categories/new', MOBILE_VIEWPORT, 2);
+    try {
+      // Mock Deezer JSONP playlist lookup so adding a playlist works deterministically offline
+      await page.route(/api\.deezer\.com\/playlist\/12345/, async (route) => {
+        const url = new URL(route.request().url());
+        const cb = url.searchParams.get('callback');
+        const payload = JSON.stringify({
+          id: 12345,
+          title: '90s Party Classics',
+          nb_tracks: 42,
+          fans: 1200,
+          user: { name: 'Curator' },
+        });
+        await route.fulfill({
+          status: 200,
+          contentType: cb ? 'application/javascript' : 'application/json',
+          body: cb ? `${cb}(${payload});` : payload,
+        });
+      });
+
+      const searchInput = page.locator('input[placeholder*="Anime"], input[placeholder*="Polskie"]').first();
+      await searchInput.fill('https://www.deezer.com/playlist/12345');
+      await page.getByRole('button', { name: /^Search$/i }).click();
+
+      // The Mix action appears right in the fixed top <header> (zero scrolling, no bottom floating bar)
+      const headerAction = page.locator('header').getByRole('button', { name: /Merge mix|Mix|Configure/i });
+      await headerAction.waitFor({ state: 'visible' });
+      const box = await headerAction.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.y).toBeLessThan(70);
+
+      // Clicking the top header action opens the Configure & Build sheet immediately
+      await headerAction.click();
+      await expect(page.getByRole('dialog').isVisible()).resolves.toBe(true);
+    } finally {
+      await page.context().close();
+    }
+  });
 });

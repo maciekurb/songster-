@@ -83,8 +83,31 @@ export default function Categories() {
         </Link>
       }
     >
-      <div className="animate-fade-up flex flex-col gap-7">
-        {/* Built-in Starter Packs — on top */}
+      <div className="animate-fade-up flex flex-col gap-6">
+        {/* Primary Search & Merge CTA — right at the top of Decks */}
+        <section>
+          <Link
+            to="/categories/new"
+            className="btn-primary flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/20">
+                <ListMusic className="h-5 w-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="font-display block truncate text-sm font-extrabold sm:text-base">
+                  {t('decks.createTile')}
+                </span>
+                <span className="block truncate text-xs font-normal text-white/80">
+                  {t('create.tabPlaylistsSub')}
+                </span>
+              </span>
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0" />
+          </Link>
+        </section>
+
+        {/* Built-in Starter Packs */}
         <section>
           <h2 className="font-display mb-3 text-sm font-bold uppercase tracking-wider text-zinc-400">
             {t('decks.builtin')}
@@ -211,14 +234,6 @@ export default function Categories() {
                   </Link>
                 );
               })}
-
-              <Link
-                to="/categories/new"
-                className="flex min-h-[96px] items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.14] bg-white/[0.02] p-4 text-sm font-medium text-zinc-400 transition hover:border-neon-pink/40 hover:text-zinc-200"
-              >
-                <Plus className="h-4 w-4 text-neon-pink" />
-                {t('decks.createTile')}
-              </Link>
             </div>
           )}
         </section>
